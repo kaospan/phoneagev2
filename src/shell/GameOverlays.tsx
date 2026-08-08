@@ -1,4 +1,4 @@
-import type { LevelCompletionSummary } from "@/components/game-v2/hooks/useGameEngine";
+import type { LevelCompletionSummary } from "@/hooks/useGameEngine";
 import { Button } from "@/components/ui/button";
 import { RotateCcw, Play } from "lucide-react";
 

@@ -1,4 +1,4 @@
-import { PuzzleGameV2 } from "@/components/game-v2/PuzzleGameV2";
+import { PuzzleGame } from "@/components/PuzzleGame";
 import { PlayerAuthGate } from "@/components/PlayerAuthGate";
 import bgImage from "@/assets/stone-age-bg.png";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -34,7 +34,7 @@ const PlayV2 = () => {
 
                 <div className="relative z-10 h-full w-full">
                     <PlayerAuthGate>
-                        <PuzzleGameV2 />
+                        <PuzzleGame />
                     </PlayerAuthGate>
                 </div>
             </div>
