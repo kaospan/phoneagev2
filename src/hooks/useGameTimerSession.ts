@@ -14,6 +14,7 @@ export interface UseGameTimerSessionProps {
   isComplete: boolean;
   isBuilding: boolean;
   isReplaying: boolean;
+  isPaused: boolean;
   onPushHudMessage: (message: string | null, duration?: number) => void;
 }
 
@@ -23,6 +24,7 @@ export const useGameTimerSession = ({
   isComplete,
   isBuilding,
   isReplaying,
+  isPaused,
   onPushHudMessage,
 }: UseGameTimerSessionProps) => {
   const [levelTimeLimitSeconds, setLevelTimeLimitSeconds] = useState<number | null>(null);
@@ -168,7 +170,7 @@ export const useGameTimerSession = ({
       return;
     }
 
-    if (!hasStartedGame || !isTimerArmed || isComplete || isTimeUp) {
+    if (!hasStartedGame || !isTimerArmed || isComplete || isTimeUp || isBuilding || isPaused) {
       clearTimerInterval();
       timerEndAtMsRef.current = null;
       return;
@@ -208,7 +210,7 @@ export const useGameTimerSession = ({
     const id = window.setInterval(tick, 250);
     timerIntervalRef.current = id;
     return () => window.clearInterval(id);
-  }, [clearTimerInterval, hasStartedGame, isBuilding, isComplete, isTimeUp, isTimerArmed, levelTimeLimitSeconds]);
+  }, [clearTimerInterval, hasStartedGame, isBuilding, isComplete, isTimeUp, isTimerArmed, isPaused, levelTimeLimitSeconds]);
 
   return {
     levelTimeLimitSeconds,

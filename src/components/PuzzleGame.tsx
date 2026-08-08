@@ -327,8 +327,9 @@ export const PuzzleGame = () => {
   const currentPlaySessionLevelIdRef = useRef<number | null>(null);
   const replayIntervalRef = useRef<number | null>(null);
 
+  const [isPaused, setIsPaused] = useState(false);
   const session = useGameTimerSession({
-    currentLevel, playerUserId, isComplete: false, isBuilding: isBuilding, isReplaying: isReplaying,
+    currentLevel, playerUserId, isComplete: false, isBuilding: isBuilding, isReplaying: isReplaying, isPaused: isPaused,
     onPushHudMessage: pushHudMessage,
   });
 
@@ -425,6 +426,20 @@ export const PuzzleGame = () => {
   const resetLevelTimer = useCallback((limitSeconds: number | undefined) => { session.resetLevelTimer(limitSeconds); }, [session]);
   const addLevelTimeSeconds = useCallback((deltaSeconds: number) => { session.addLevelTimeSeconds(deltaSeconds); }, [session]);
   const closeCurrentPlaySession = useCallback((outcome: any) => { session.closeCurrentPlaySession(outcome); }, [session]);
+
+  const togglePause = useCallback(() => {
+    setIsPaused((prev) => {
+      const next = !prev;
+      if (next) {
+        session.setIsTimerArmed(false);
+        pushHudMessage("Paused", 1800);
+      } else {
+        session.setIsTimerArmed(true);
+        pushHudMessage("Resumed", 1800);
+      }
+      return next;
+    });
+  }, [session, pushHudMessage]);
 
   const goToLevelIndex = useCallback((nextIndex: number) => {
     if (isTutorialActive) return false;
@@ -984,6 +999,17 @@ export const PuzzleGame = () => {
           {viewMode.toUpperCase()}
         </Button>
       )}
+      <Button
+        onClick={togglePause}
+        variant="ghost"
+        size="sm"
+        className="h-9 w-9 p-0 text-base hover:bg-primary/20"
+        title={isPaused ? "Resume" : "Pause"}
+        aria-label={isPaused ? "Resume" : "Pause"}
+        aria-pressed={isPaused}
+      >
+        {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
+      </Button>
       <TutorialSettingsPopover enabled={tutorialsEnabled} onToggleEnabled={() => setTutorialsEnabledState((v) => !v)} onReplay={() => {}} onReplaySingle={() => {}} />
       <Button
         onClick={() => {
@@ -1192,13 +1218,13 @@ export const PuzzleGame = () => {
       )}
       <TouchControls
         onMove={controls.queueMove}
-        disabled={isComplete || isBuilding || isTimeUp || shouldRotateGate || isWaitingToStart}
+        disabled={isComplete || isBuilding || isTimeUp || shouldRotateGate || isWaitingToStart || isPaused}
         targetRef={gestureSurfaceRef}
       />
       {isMobile && showThumbstick && (
         <Thumbstick
           onMove={controls.queueMove}
-          disabled={isComplete || isBuilding || isTimeUp || shouldRotateGate || isWaitingToStart}
+          disabled={isComplete || isBuilding || isTimeUp || shouldRotateGate || isWaitingToStart || isPaused}
           opacity={0.55}
           liftPx={isMobilePortrait ? BOTTOM_HUD_CLEARANCE_PX : 0}
         />
@@ -1297,6 +1323,17 @@ export const PuzzleGame = () => {
           )}
 
           <div className="relative flex-1 min-h-0">
+            {isPaused && (
+              <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+                <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-stone-950/90 px-8 py-6 text-stone-50 shadow-2xl">
+                  <Pause className="h-10 w-10 text-amber-200" />
+                  <div className="text-lg font-black uppercase tracking-[0.16em] text-amber-100">Paused</div>
+                  <Button onClick={togglePause} className="bg-emerald-500 text-emerald-950 hover:bg-emerald-400 font-black">
+                    <Play className="mr-2 h-4 w-4" /> Resume
+                  </Button>
+                </div>
+              </div>
+            )}
             <div
               ref={gestureSurfaceRef}
               className="absolute inset-0"
