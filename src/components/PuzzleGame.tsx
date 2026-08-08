@@ -74,6 +74,9 @@ const BOTTOM_HUD_CLEARANCE_PX = 60;
 const VIEW_SWITCHER_ADMIN_EMAIL = "kaospen@gmail.com";
 const ENABLE_3D_GAMEPLAY_REDESIGN = true;
 
+export const VIEW_MODES = ["3d", "fps", "2d", "sprite", "top"] as const;
+export type ViewMode = typeof VIEW_MODES[number];
+
 const devLog = (...args: unknown[]) => { if (import.meta.env.DEV) console.log(...args); };
 devLog("📦 PuzzleGame.tsx loading...");
 
