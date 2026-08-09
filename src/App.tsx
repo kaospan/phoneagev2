@@ -14,6 +14,7 @@ const queryClient = new QueryClient();
 
 const PlayV2 = lazy(() => import("./pages/PlayV2"));
 const PlayLegacy = lazy(() => import("./pages/PlayLegacy"));
+const AlgorithmsLab = lazy(() => import("./pages/AlgorithmsLab"));
 
 const devLog = (...args: unknown[]) => {
   if (import.meta.env.DEV) console.log(...args);
@@ -111,6 +112,14 @@ const App = () => {
               <Route path="/mapper" element={<Index />} />
               <Route path="/crm" element={<Crm />} />
               <Route path="/reset-password" element={<ResetPassword />} />
+              <Route
+                path="/algorithms"
+                element={
+                  <Suspense fallback={<div className="flex h-screen items-center justify-center text-stone-50">Loading Algorithms Lab…</div>}>
+                    <AlgorithmsLab />
+                  </Suspense>
+                }
+              />
               {/* ADD ALL CUSTOM ROUTES ABOVE THE CATCH-ALL "*" ROUTE */}
               <Route path="*" element={<NotFound />} />
             </Routes>
