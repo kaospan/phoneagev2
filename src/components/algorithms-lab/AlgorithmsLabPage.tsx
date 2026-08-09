@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -8,6 +8,7 @@ import {
   getLabLevel,
   type AlgorithmId,
 } from "@/lib/algorithms-lab";
+import { loadSolvedLevels, persistSolvedLevels, type LevelRange, type LevelPickerFilters, type SolvedFilter } from "@/lib/algorithms-lab";
 import { AlgorithmPicker } from "./AlgorithmPicker";
 import { LevelPicker } from "./LevelPicker";
 import { SingleAlgorithmRun } from "./SingleAlgorithmRun";
@@ -30,6 +31,26 @@ export const AlgorithmsLabPage: React.FC = () => {
   const [selectedLevelId, setSelectedLevelId] = useState(DEFAULT_LEVEL_ID);
   const [algorithmId, setAlgorithmId] = useState<AlgorithmId>("bfs");
   const [mode, setMode] = useState<LabMode>("single");
+  const [solvedLevels, setSolvedLevels] = useState<Set<number>>(() => loadSolvedLevels());
+  const [filters, setFilters] = useState<LevelPickerFilters>({
+    range: "all",
+    sortBy: "default",
+    solvedFilter: "all",
+  });
+
+  const handleLevelSolved = useCallback((levelId: number) => {
+    setSolvedLevels((prev) => {
+      if (prev.has(levelId)) return prev;
+      const next = new Set(prev);
+      next.add(levelId);
+      persistSolvedLevels(next);
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    persistSolvedLevels(solvedLevels);
+  }, [solvedLevels]);
 
   const level = useMemo(() => getLabLevel(selectedLevelId), [selectedLevelId]);
   const searchInputs = useMemo(() => (level ? buildSearchInputs(level) : null), [level]);
@@ -56,7 +77,13 @@ export const AlgorithmsLabPage: React.FC = () => {
           <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
             Choose a level
           </h2>
-          <LevelPicker selectedLevelId={selectedLevelId} onSelect={setSelectedLevelId} />
+          <LevelPicker
+            selectedLevelId={selectedLevelId}
+            onSelect={setSelectedLevelId}
+            solvedLevels={solvedLevels}
+            filters={filters}
+            onFiltersChange={setFilters}
+          />
         </section>
 
         <Tabs value={mode} onValueChange={(v) => setMode(v as LabMode)}>
@@ -84,6 +111,8 @@ export const AlgorithmsLabPage: React.FC = () => {
               start={searchInputs.start}
               goalCaves={searchInputs.goalCaves}
               limits={DEFAULT_SEARCH_LIMITS}
+              levelId={selectedLevelId}
+              onSolve={handleLevelSolved}
             />
           </div>
         ) : (
@@ -94,6 +123,8 @@ export const AlgorithmsLabPage: React.FC = () => {
             start={searchInputs.start}
             goalCaves={searchInputs.goalCaves}
             limits={DEFAULT_SEARCH_LIMITS}
+            levelId={selectedLevelId}
+            onSolve={handleLevelSolved}
           />
         )}
       </div>

@@ -87,6 +87,62 @@ function computeStructuralScore(level: Level): number {
 
 let cache: LabLevelSummary[] | null = null;
 
+export type LevelRange = "all" | "1-100" | "101-200";
+export type SolvedFilter = "all" | "solved" | "unsolved";
+
+export interface LevelPickerFilters {
+  range: LevelRange;
+  sortBy: "default" | "number";
+  solvedFilter: SolvedFilter;
+}
+
+export function applyLevelFilters(
+  levels: LabLevelSummary[],
+  filters: LevelPickerFilters,
+  solvedIds: Set<number>,
+): LabLevelSummary[] {
+  let result = levels;
+
+  if (filters.range === "1-100") {
+    result = result.filter((l) => l.id >= 1 && l.id <= 100);
+  } else if (filters.range === "101-200") {
+    result = result.filter((l) => l.id >= 101 && l.id <= 200);
+  }
+
+  if (filters.solvedFilter === "solved") {
+    result = result.filter((l) => solvedIds.has(l.id));
+  } else if (filters.solvedFilter === "unsolved") {
+    result = result.filter((l) => !solvedIds.has(l.id));
+  }
+
+  if (filters.sortBy === "number") {
+    result = [...result].sort((a, b) => a.id - b.id);
+  }
+
+  return result;
+}
+
+export const SOLVED_LEVELS_STORAGE_KEY = "algo-lab-solved-levels";
+
+export function loadSolvedLevels(): Set<number> {
+  try {
+    const raw = localStorage.getItem(SOLVED_LEVELS_STORAGE_KEY);
+    if (!raw) return new Set();
+    const parsed = JSON.parse(raw) as number[];
+    return new Set(parsed);
+  } catch {
+    return new Set();
+  }
+}
+
+export function persistSolvedLevels(ids: Set<number>): void {
+  try {
+    localStorage.setItem(SOLVED_LEVELS_STORAGE_KEY, JSON.stringify([...ids]));
+  } catch {
+    // silently ignore storage failures
+  }
+}
+
 /** Lazily computed once per session; getAllLevels() itself is cheap (~200 levels, no solving). */
 export function getLabLevels(): LabLevelSummary[] {
   if (cache) return cache;

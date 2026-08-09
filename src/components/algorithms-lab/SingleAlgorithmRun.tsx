@@ -17,6 +17,8 @@ export interface SingleAlgorithmRunProps {
   start: SolveState;
   goalCaves: Position[];
   limits: SearchLimits;
+  levelId?: number;
+  onSolve?: (levelId: number) => void;
 }
 
 /** Wires one AlgorithmDescriptor + useSearchRunner instance to the visualization + all the
@@ -30,9 +32,17 @@ export const SingleAlgorithmRun: React.FC<SingleAlgorithmRunProps> = ({
   start,
   goalCaves,
   limits,
+  levelId,
+  onSolve,
 }) => {
   const algorithm = getAlgorithm(algorithmId);
   const runner = useSearchRunner(algorithm, start, goalCaves, limits);
+
+  React.useEffect(() => {
+    if (runner.isDone && runner.stats.solved && levelId !== undefined && onSolve) {
+      onSolve(levelId);
+    }
+  }, [runner.isDone, runner.stats.solved, levelId, onSolve]);
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
@@ -60,7 +70,7 @@ export const SingleAlgorithmRun: React.FC<SingleAlgorithmRunProps> = ({
           onRunToEnd={runner.runToEnd}
           onSpeedChange={runner.setSpeed}
         />
-        <StatsPanel algorithmName={algorithm.name} stats={runner.stats} />
+        <StatsPanel algorithmName={algorithm.name} stats={runner.stats} levelId={levelId} />
       </div>
       <div className="space-y-4">
         <ExplanationPanel algorithm={algorithm} currentNode={runner.currentNode} />

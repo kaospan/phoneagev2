@@ -52,6 +52,8 @@ export interface CompareModeProps {
   start: SolveState;
   goalCaves: Position[];
   limits: SearchLimits;
+  levelId?: number;
+  onSolve?: (levelId: number) => void;
 }
 
 const AlgorithmSelect: React.FC<{ value: AlgorithmId; onChange: (id: AlgorithmId) => void; label: string }> = ({
@@ -79,12 +81,23 @@ const AlgorithmSelect: React.FC<{ value: AlgorithmId; onChange: (id: AlgorithmId
 /** Runs two algorithms against the same level under identical limits and reports real measured
  *  numbers side by side — no visualization/stepping here, just the head-to-head result the
  *  Algorithms Lab spec calls out (BFS vs A* by default, but any pair can be chosen). */
-export const CompareMode: React.FC<CompareModeProps> = ({ grid, cavePos, playerStart, start, goalCaves, limits }) => {
+export const CompareMode: React.FC<CompareModeProps> = ({ grid, cavePos, playerStart, start, goalCaves, limits, levelId, onSolve }) => {
   const [algoAId, setAlgoAId] = useState<AlgorithmId>("bfs");
   const [algoBId, setAlgoBId] = useState<AlgorithmId>("astar");
 
   const runnerA = useSearchRunner(getAlgorithm(algoAId), start, goalCaves, limits);
   const runnerB = useSearchRunner(getAlgorithm(algoBId), start, goalCaves, limits);
+
+  React.useEffect(() => {
+    if (runnerA.isDone && runnerA.stats.solved && levelId !== undefined && onSolve) {
+      onSolve(levelId);
+    }
+  }, [runnerA.isDone, runnerA.stats.solved, levelId, onSolve]);
+  React.useEffect(() => {
+    if (runnerB.isDone && runnerB.stats.solved && levelId !== undefined && onSolve) {
+      onSolve(levelId);
+    }
+  }, [runnerB.isDone, runnerB.stats.solved, levelId, onSolve]);
 
   const bothDone = runnerA.isDone && runnerB.isDone;
   const running = runnerA.isRunning || runnerB.isRunning;
@@ -92,7 +105,6 @@ export const CompareMode: React.FC<CompareModeProps> = ({ grid, cavePos, playerS
   const runComparison = () => {
     runnerA.reset();
     runnerB.reset();
-    // reset() is synchronous, so both generators are freshly initialized before runToEnd starts.
     runnerA.runToEnd();
     runnerB.runToEnd();
   };
@@ -150,6 +162,13 @@ export const CompareMode: React.FC<CompareModeProps> = ({ grid, cavePos, playerS
           </TableRow>
         </TableHeader>
         <TableBody>
+          {levelId !== undefined && (
+            <TableRow>
+              <TableCell colSpan={3} className="text-[11px] font-mono text-muted-foreground">
+                Level number: {levelId}
+              </TableCell>
+            </TableRow>
+          )}
           {rows.map((row) => (
             <TableRow key={row.label}>
               <TableCell className="text-muted-foreground">{row.label}</TableCell>

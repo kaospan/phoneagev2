@@ -7,6 +7,7 @@ import { formatBytes, formatCount, formatRuntime } from "./formatters";
 export interface StatsPanelProps {
   algorithmName: string;
   stats: SearchStats;
+  levelId?: number;
 }
 
 const Stat: React.FC<{ label: string; value: string; emphasize?: boolean }> = ({ label, value, emphasize }) => (
@@ -16,7 +17,7 @@ const Stat: React.FC<{ label: string; value: string; emphasize?: boolean }> = ({
   </div>
 );
 
-export const StatsPanel: React.FC<StatsPanelProps> = ({ algorithmName, stats }) => {
+export const StatsPanel: React.FC<StatsPanelProps> = ({ algorithmName, stats, levelId }) => {
   const solvedLabel = stats.solved === null ? "Running…" : stats.solved ? "Solved" : "Not solved";
 
   return (
@@ -24,9 +25,14 @@ export const StatsPanel: React.FC<StatsPanelProps> = ({ algorithmName, stats }) 
       <CardHeader className="pb-2">
         <CardTitle className="flex items-center justify-between text-base">
           <span>{algorithmName}</span>
-          <Badge variant={stats.solved ? "default" : stats.solved === false ? "destructive" : "secondary"}>
-            {solvedLabel}
-          </Badge>
+          <div className="flex flex-col items-end gap-0.5">
+            {levelId !== undefined && (
+              <span className="text-[11px] font-mono text-muted-foreground">Level number: {levelId}</span>
+            )}
+            <Badge variant={stats.solved ? "default" : stats.solved === false ? "destructive" : "secondary"}>
+              {solvedLabel}
+            </Badge>
+          </div>
         </CardTitle>
       </CardHeader>
       <CardContent className="grid grid-cols-2 gap-x-4 gap-y-3 sm:grid-cols-3">
