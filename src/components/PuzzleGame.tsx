@@ -60,7 +60,7 @@ import { getLevelImageUrl } from "@/components/level-mapper/levelImageStore";
 import menuArt from "@/assets/menu.png";
 import { useGameEngine, type SimulationState, type SessionCloseOutcome } from "@/hooks/useGameEngine";
 import { useGameControls } from "@/hooks/useGameControls";
-import { useCameraGestures, CAMERA_ZOOM_LEVELS } from "@/hooks/useCameraGestures";
+import { useCameraGestures, CAMERA_ZOOM_LEVELS, DEFAULT_CAMERA_ZOOM_INDEX } from "@/hooks/useCameraGestures";
 import { useGameTimerSession } from "@/hooks/useGameTimerSession";
 import { GameHudTop } from "@/shell/GameHudTop";
 
@@ -560,7 +560,7 @@ export const PuzzleGame = () => {
     return () => cancelAnimationFrame(raf);
   }, [fitRevision, hasStartedGame, isBuilding, isFullscreenMode, viewMode]);
 
-  useEffect(() => { camera.setCameraZoomIndex(isMobilePortrait ? camera.fitToWidthZoomIndex : 22); camera.setUserZoomTouched(false); }, [currentLevelIndex]);
+  useEffect(() => { camera.setCameraZoomIndex(isMobilePortrait ? camera.fitToWidthZoomIndex : DEFAULT_CAMERA_ZOOM_INDEX); camera.setUserZoomTouched(false); }, [currentLevelIndex]);
   useEffect(() => { if (isMobilePortrait && !camera.userZoomTouched) camera.setCameraZoomIndex(camera.fitToWidthZoomIndex); }, [isMobilePortrait, camera.userZoomTouched, camera.fitToWidthZoomIndex]);
 
   useEffect(() => {
@@ -984,7 +984,7 @@ export const PuzzleGame = () => {
               const next = modes[(idx + 1) % modes.length];
               return next;
             });
-            camera.setCameraZoomIndex(22);
+            camera.setCameraZoomIndex(DEFAULT_CAMERA_ZOOM_INDEX);
             camera.setUserZoomTouched(false);
             camera.setCameraOffset({ x: 0, z: 0 });
           }}
@@ -1007,7 +1007,24 @@ export const PuzzleGame = () => {
       >
         {isPaused ? <Play className="h-4 w-4" /> : <Pause className="h-4 w-4" />}
       </Button>
-      <TutorialSettingsPopover enabled={tutorialsEnabled} onToggleEnabled={() => setTutorialsEnabledState((v) => !v)} onReplay={() => {}} onReplaySingle={() => {}} />
+      <TutorialSettingsPopover
+        enabled={tutorialsEnabled}
+        onToggleEnabled={() => {
+          setTutorialsEnabledState((v) => {
+            const next = !v;
+            setTutorialsEnabled(next);
+            return next;
+          });
+        }}
+        onReplay={() => {
+          resetSeenTutorials();
+          pushHudMessage("Tutorials reset — they'll show again as mechanics appear.");
+        }}
+        onReplaySingle={(id) => {
+          const def = getTutorialDefinition(id);
+          if (def) setTutorialQueue([def]);
+        }}
+      />
       <Button
         onClick={() => {
           const next = !musicEnabled;
@@ -1260,6 +1277,33 @@ export const PuzzleGame = () => {
             </div>
           )}
 
+          <div
+            className="pointer-events-none fixed bottom-2 right-2 z-50 flex max-w-[calc(100vw-1rem)] items-end justify-end gap-2"
+            style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+          >
+            {/* Restart Level — always visible, outside the tools toggle */}
+            <div className="pointer-events-auto">
+              {restartLevelButton}
+            </div>
+            {showGameTools && (
+              <div className="pointer-events-auto flex max-w-[calc(100vw-4.75rem)] items-center gap-1 overflow-x-auto rounded-lg border border-white/15 bg-[#12130f]/92 px-1 py-1 shadow-[0_12px_42px_rgba(0,0,0,0.55)] backdrop-blur-xl">
+                {secondaryHudButtons}
+              </div>
+            )}
+            <Button
+              data-testid="game-tools-toggle"
+              onClick={() => setShowGameTools((open) => !open)}
+              variant="ghost"
+              size="sm"
+              className="pointer-events-auto h-10 w-10 shrink-0 rounded-lg border border-[#b89a6a]/40 bg-[#17140f]/92 p-0 text-amber-100 shadow-[0_10px_34px_rgba(0,0,0,0.52)] backdrop-blur-xl hover:bg-[#272017]"
+              title={showGameTools ? "Hide game tools" : "Show game tools"}
+              aria-label={showGameTools ? "Hide game tools" : "Show game tools"}
+              aria-expanded={showGameTools}
+            >
+              <Settings2 className="h-[18px] w-[18px]" />
+            </Button>
+          </div>
+
           <div className="relative flex-1 min-h-0">
             {isPaused && (
               <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm">
@@ -1497,7 +1541,14 @@ export const PuzzleGame = () => {
             </div>
           )}
           {isTutorialActive && (
-            <TutorialOverlay queue={tutorialQueue} onDone={() => setTutorialQueue([])} isMobilePortrait={isMobilePortrait} />
+            <TutorialOverlay
+              queue={tutorialQueue}
+              onDone={(shown) => {
+                for (const t of shown) markTutorialSeen(t.id);
+                setTutorialQueue([]);
+              }}
+              isMobilePortrait={isMobilePortrait}
+            />
           )}
           {remoteArrowHintStage && !isTutorialActive && !isComplete && !isTimeUp && (
             <div className="pointer-events-none absolute inset-x-0 top-[calc(env(safe-area-inset-top)+5.25rem)] z-[65] flex justify-center px-4">
