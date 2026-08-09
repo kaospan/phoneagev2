@@ -20,7 +20,7 @@ import {
   type RecordedInputCommand,
 } from "@/lib/moveRecording";
 import { Thumbstick } from "./Thumbstick";
-import { CellType, GameState, KeyInventory, Position } from "@/game/types";
+import { GameState, KeyInventory, Position } from "@/game/types";
 import { isArrowCell, getArrowDirections } from "@/game/arrows";
 import { buildGoalCaveKeySet, findGoalCaves } from "@/game/caves";
 import { attemptPlayerMove, attemptRemoteArrowMove } from "@/game/movement";
@@ -47,7 +47,7 @@ import {
   markTutorialSeen, resetSeenTutorials, setTutorialsEnabled,
 } from "@/lib/tutorials/tutorialProgress";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { CampaignDialog } from "./CampaignDialog";
+import { CampaignDialog, type CampaignDialogLevel } from "./CampaignDialog";
 import { CampaignJourneyOverlay } from "./CampaignJourneyOverlay";
 import { hasSeenCampaignIntro, markCampaignIntroSeen } from "@/lib/campaignIntroSeen";
 import { getRemoteArrowHintDone, setRemoteArrowHintDone } from "@/lib/interactiveHints";
@@ -58,12 +58,11 @@ import { HowToPlayDialog } from "./HowToPlayDialog";
 import { TouchControls } from "./TouchControls";
 import { getLevelImageUrl } from "@/components/level-mapper/levelImageStore";
 import menuArt from "@/assets/menu.png";
-import { useGameEngine } from "@/hooks/useGameEngine";
+import { useGameEngine, type SimulationState, type SessionCloseOutcome } from "@/hooks/useGameEngine";
 import { useGameControls } from "@/hooks/useGameControls";
-import { useCameraGestures } from "@/hooks/useCameraGestures";
+import { useCameraGestures, CAMERA_ZOOM_LEVELS } from "@/hooks/useCameraGestures";
 import { useGameTimerSession } from "@/hooks/useGameTimerSession";
 import { GameHudTop } from "@/shell/GameHudTop";
-import { GameOverlays } from "@/shell/GameOverlays";
 
 const RECORDED_REPLAY_BASE_INTERVAL_MS = 220;
 const REPLAY_SPEED_MIN = 0.25;
@@ -82,11 +81,6 @@ devLog("📦 PuzzleGame.tsx loading...");
 
 type PlayerId = string;
 type FacingDirection = "up" | "right" | "down" | "left";
-
-const isKeyboardShortcutTarget = (target: EventTarget | null): target is HTMLElement => {
-  if (!(target instanceof HTMLElement)) return false;
-  return !target.closest("button, input, textarea, select, [contenteditable='true'], [role='dialog']");
-};
 
 type InputCommand =
   | { type: "move"; dx: number; dy: number; seq: number }
@@ -164,14 +158,37 @@ interface LevelCompletionSummary {
   completedCount: number; totalLevels: number;
 }
 
-interface StoredLevelOverrideShape { grid?: unknown; hud3d?: unknown; }
-
 type BrowserFullscreenDocument = Document & {
   webkitExitFullscreen?: () => Promise<void> | void; msExitFullscreen?: () => Promise<void> | void;
 };
 type BrowserFullscreenElement = HTMLElement & {
   webkitRequestFullscreen?: () => Promise<void> | void; msRequestFullscreen?: () => Promise<void> | void;
 };
+
+interface TutorialSettingsPopoverProps {
+  enabled: boolean;
+  onToggleEnabled: () => void;
+  onReplay: () => void;
+  onReplaySingle: () => void;
+}
+
+const TutorialSettingsPopover = ({ enabled, onToggleEnabled, onReplay, onReplaySingle }: TutorialSettingsPopoverProps) => (
+  <Popover>
+    <PopoverTrigger asChild>
+      <Button variant="ghost" size="sm" className="h-9 w-9 p-0 text-base hover:bg-primary/20" title="Tutorial settings" aria-label="Tutorial settings">
+        <Settings2 className="h-4 w-4" />
+      </Button>
+    </PopoverTrigger>
+    <PopoverContent align="end" className="w-64 space-y-3">
+      <label htmlFor="tutorials-enabled" className="flex items-center justify-between gap-3 text-sm font-medium">
+        Show tutorials
+        <Checkbox id="tutorials-enabled" checked={enabled} onCheckedChange={() => onToggleEnabled()} />
+      </label>
+      <Button variant="outline" size="sm" className="w-full" onClick={onReplay}>Replay all tutorials</Button>
+      <Button variant="outline" size="sm" className="w-full" onClick={onReplaySingle}>Replay this level's tutorial</Button>
+    </PopoverContent>
+  </Popover>
+);
 
 export const PuzzleGame = () => {
   devLog("⚛️ PuzzleGame component rendering...");
@@ -202,13 +219,10 @@ export const PuzzleGame = () => {
   });
   const prevZoomIndexRef = useRef<number | null>(null);
   const autoMobileFullscreenAppliedRef = useRef(false);
-  const gestureSurfaceRef = useRef<HTMLDivElement | null>(null);
-  const [gestureSurfaceSize, setGestureSurfaceSize] = useState({ w: 0, h: 0 });
   const topHudBarRef = useRef<HTMLDivElement | null>(null);
   const bottomHudBarRef = useRef<HTMLDivElement | null>(null);
   const [topHudBarPx, setTopHudBarPx] = useState(0);
   const [bottomHudBarPx, setBottomHudBarPx] = useState(0);
-  const [userZoomTouched, setUserZoomTouched] = useState(false);
   const [fitRevision, setFitRevision] = useState(0);
   const initialCampaignProgressRef = useRef<CampaignProgressState | null>(null);
   if (initialCampaignProgressRef.current == null) initialCampaignProgressRef.current = loadCampaignProgress();
@@ -242,7 +256,7 @@ export const PuzzleGame = () => {
   const [hudMessage, setHudMessage] = useState<string | null>(null);
   const hudMessageTimeoutRef = useRef<number | null>(null);
   const [showArrowSelectHint, setShowArrowSelectHint] = useState(false);
-  const arrowSelectHintSeenRef = useRef<boolean>(() => { try { return localStorage.getItem("arrowSelectHintSeen") === "1"; } catch { return false; } });
+  const arrowSelectHintSeenRef = useRef<boolean>((() => { try { return localStorage.getItem("arrowSelectHintSeen") === "1"; } catch { return false; } })());
   const arrowSelectHintTimeoutRef = useRef<number | null>(null);
   const [leftShellPanelOpen, setLeftShellPanelOpen] = useState(false);
   const [rightShellPanelOpen, setRightShellPanelOpen] = useState(false);
@@ -310,7 +324,7 @@ export const PuzzleGame = () => {
 
   const flashPlayerHighlight = useCallback(() => {}, []);
 
-  const simRef = useRef<any>(null);
+  const simRef = useRef<SimulationState | null>(null);
   const localPlayerIdRef = useRef<PlayerId>("local");
   const inputQueueRef = useRef<Map<PlayerId, InputCommand[]>>(new Map());
   const inputSeqRef = useRef(0);
@@ -326,22 +340,45 @@ export const PuzzleGame = () => {
   const currentPlaySessionIdRef = useRef<string | null>(null);
   const currentPlaySessionLevelIdRef = useRef<number | null>(null);
   const replayIntervalRef = useRef<number | null>(null);
+  const replayActionsRef = useRef<RecordedInputCommand[]>([]);
+  const replayStepIndexRef = useRef(0);
 
   const [isPaused, setIsPaused] = useState(false);
+  const [viewMode, setViewMode] = useState<"3d" | "fps" | "2d" | "sprite" | "top">(() => {
+    if (typeof window === "undefined") return "3d";
+    try { const stored = localStorage.getItem("stone-age-view-mode"); if (stored && ["3d","fps","2d","sprite","top"].includes(stored)) return stored as ViewMode; } catch { /* ignore storage errors */ }
+    return "3d";
+  });
+  const [disabledViewModes, setDisabledViewModes] = useState<Set<ViewMode>>(() => new Set(getDisabledViewModes()));
+
+  // useGameTimerSession is constructed before useGameEngine (the engine depends on the
+  // session's timer refs/callbacks), so engine.isComplete can't be threaded in directly.
+  // Mirror it through state just to break that cycle; every other read below uses
+  // engine.isComplete directly.
+  const [engineIsCompleteMirror, setEngineIsCompleteMirror] = useState(false);
+
+  // Forwarding refs so useGameControls always calls the fully-featured versions of these
+  // callbacks (defined further down, after applyLevelState/session/engine are available)
+  // instead of a second, divergent inline implementation.
+  const resetLevelRef = useRef<() => void>(() => {});
+  const goToLevelIndexRef = useRef<(nextIndex: number) => boolean>(() => false);
+  const startGameFromTitleRef = useRef<() => void>(() => {});
+  const startLevelWhenReadyRef = useRef<() => void>(() => {});
+
   const session = useGameTimerSession({
-    currentLevel, playerUserId, isComplete: false, isBuilding: isBuilding, isReplaying: isReplaying, isPaused: isPaused,
+    currentLevel, playerUserId, isComplete: engineIsCompleteMirror, isBuilding: isBuilding, isReplaying: isReplaying, isPaused: isPaused,
     onPushHudMessage: pushHudMessage,
   });
 
   const engine = useGameEngine({
-    currentLevel, currentLevelIndex, allLevels, orderedLevelIds, canSkipLevels,
+    level: currentLevel, currentLevelIndex, allLevels, orderedLevelIds, canSkipLevels,
     playerUserIdRef, isReplaying: isReplaying, isTutorialActive: isTutorialActive,
     isBuilding: isBuilding, isTimeUp: session.isTimeUp, isTimerArmed: session.isTimerArmed,
     hasStartedGame: session.hasStartedGame, selectedArrow, levelTimeLimitSeconds: session.levelTimeLimitSeconds,
     campaignProgressRef,
     refs: {
       simRef, localPlayerIdRef, inputQueueRef, hasCompletedRef, isReplayingRef, recordMovesEnabledRef,
-      recordedActionsRef, selectedArrowLogRef, wsRef, lastInputAtRef, inputSeqRef,
+      recordedActionsRef, selectedArrowLogRef,
       timerEnabledRef: session.timerEnabledRef, timerRemainingMsRef: session.timerRemainingMsRef,
       currentPlaySessionIdRef: session.currentPlaySessionIdRef,
       currentPlaySessionLevelIdRef: session.currentPlaySessionLevelIdRef,
@@ -356,76 +393,44 @@ export const PuzzleGame = () => {
     },
   });
 
+  useEffect(() => { setEngineIsCompleteMirror(engine.isComplete); }, [engine.isComplete]);
+
+  // Canonical, zero-lag reads — no local mirror state, so these can't drift from the
+  // hooks that actually own them.
+  const moves = engine.moves;
+  const isComplete = engine.isComplete;
+  const completionSummary = engine.completionSummary;
+  const timeLeftSeconds = session.timeLeftSeconds;
+  const isTimeUp = session.isTimeUp;
+  const isTimerArmed = session.isTimerArmed;
+  const hasStartedGame = session.hasStartedGame;
+  const levelTimeLimitSeconds = session.levelTimeLimitSeconds;
+  const isWaitingToStart = !!levelTimeLimitSeconds && !isTimerArmed && !isTimeUp;
+
   const controls = useGameControls({
     localPlayerPos: engine.localPlayerPos, localPlayerIsGliding: engine.localPlayer?.isGliding ?? false,
-    selectedArrow, renderGrid: engine.renderGrid, viewMode: "3d" as any, isMobilePortrait,
+    selectedArrow, renderGrid: engine.renderGrid, viewMode, isMobilePortrait,
     isBuilding: isBuilding, isComplete: engine.isComplete, isTimeUp: session.isTimeUp,
-    shouldRotateGate: shouldRotateGate, isWaitingToStart: false, isReplaying: isReplaying,
+    shouldRotateGate: shouldRotateGate, isWaitingToStart, isReplaying: isReplaying,
     isTutorialActive: isTutorialActive, hasStartedGame: session.hasStartedGame,
     currentLevelIndex, allLevelsLength: allLevels.length,
     simRef, inputQueueRef, localPlayerIdRef, inputSeqRef, lastInputAtRef,
     recordedActionsRef, recordMovesEnabledRef, isReplayingRef, selectedArrowLogRef, wsRef,
     pushHudMessage, flashPlayerHighlight,
-    resetLevel: () => {
-      if (isTutorialActive) return;
-      const levelToReset = currentLevel; if (!levelToReset) return;
-      pendingSessionEndReasonRef.current = "restarted";
-      engine.applyLevelState(levelToReset);
-      pushHudMessage("Level reset");
-    },
-    goToLevelIndex: (nextIndex) => {
-      if (isTutorialActive) return false;
-      if (nextIndex < 0 || nextIndex >= allLevels.length) return false;
-      if (!canSkipLevels && nextIndex > getHighestUnlockedLevelIndex(campaignProgress, orderedLevelIds)) {
-        const currentFrontier = allLevels[Math.min(getHighestUnlockedLevelIndex(campaignProgress, orderedLevelIds), allLevels.length - 1)];
-        const nextLocked = allLevels[nextIndex];
-        if (currentFrontier && nextLocked) pushHudMessage(`Complete Level ${currentFrontier.id} to unlock Level ${nextLocked.id}.`, 2200);
-        else pushHudMessage("Complete the frontier level to unlock more stages.", 2200);
-        return false;
-      }
-      pendingSessionEndReasonRef.current = "level_changed";
-      setSelectedArrow(null); setCompletionSummary(null); setCurrentLevelIndex(nextIndex);
-      return true;
-    },
-    startGameFromTitle: () => setHasStartedGame(true),
-    startLevelWhenReady: () => session.setIsTimerArmed(true),
+    resetLevel: () => resetLevelRef.current(),
+    goToLevelIndex: (nextIndex) => goToLevelIndexRef.current(nextIndex),
+    startGameFromTitle: () => startGameFromTitleRef.current(),
+    startLevelWhenReady: () => startLevelWhenReadyRef.current(),
   });
 
   const camera = useCameraGestures({
-    renderGrid: engine.renderGrid, viewMode: "3d" as any, isMobilePortrait, isMobile,
+    renderGrid: engine.renderGrid, viewMode, isMobilePortrait, isMobile,
     onPushHudMessage: pushHudMessage,
   });
 
-  const [hasStartedGame, setHasStartedGame] = useState(false);
-  const [completionSummary, setCompletionSummary] = useState<LevelCompletionSummary | null>(null);
-  const [moves, setMoves] = useState(0);
-  const [isComplete, setIsComplete] = useState(false);
-  const [timeLeftSeconds, setTimeLeftSeconds] = useState<number | null>(null);
-  const [isTimeUp, setIsTimeUp] = useState(false);
-  const [isTimerArmed, setIsTimerArmed] = useState(true);
-  const [levelTimeLimitSeconds, setLevelTimeLimitSeconds] = useState<number | null>(null);
-  const [viewMode, setViewMode] = useState<"3d" | "fps" | "2d" | "sprite" | "top">(() => {
-    if (typeof window === "undefined") return "3d";
-    try { const stored = localStorage.getItem("stone-age-view-mode"); if (stored && ["3d","fps","2d","sprite","top"].includes(stored)) return stored as any; } catch {}
-    return "3d";
-  });
-  const [disabledViewModes, setDisabledViewModes] = useState<Set<"3d"|"fps"|"2d"|"sprite"|"top">>(() => new Set(getDisabledViewModes() as any));
-  const [selectorPos, setSelectorPos] = useState<{ x: number; y: number } | null>(null);
-  const [isSelectorActive, setIsSelectorActive] = useState(false);
-  const [cameraOffset, setCameraOffset] = useState({ x: 0, z: 0 });
-  const [cameraZoomIndex, setCameraZoomIndex] = useState(() => (isMobile ? 22 : 22));
-
-  useEffect(() => { setMoves(engine.moves); }, [engine.moves]);
-  useEffect(() => { setIsComplete(engine.isComplete); }, [engine.isComplete]);
-  useEffect(() => { setTimeLeftSeconds(session.timeLeftSeconds); }, [session.timeLeftSeconds]);
-  useEffect(() => { setIsTimeUp(session.isTimeUp); }, [session.isTimeUp]);
-  useEffect(() => { setIsTimerArmed(session.isTimerArmed); }, [session.isTimerArmed]);
-  useEffect(() => { setHasStartedGame(session.hasStartedGame); }, [session.hasStartedGame]);
-  useEffect(() => { setLevelTimeLimitSeconds(session.levelTimeLimitSeconds); }, [session.levelTimeLimitSeconds]);
-
   const resetLevelTimer = useCallback((limitSeconds: number | undefined) => { session.resetLevelTimer(limitSeconds); }, [session]);
   const addLevelTimeSeconds = useCallback((deltaSeconds: number) => { session.addLevelTimeSeconds(deltaSeconds); }, [session]);
-  const closeCurrentPlaySession = useCallback((outcome: any) => { session.closeCurrentPlaySession(outcome); }, [session]);
+  const closeCurrentPlaySession = useCallback((outcome: SessionCloseOutcome) => { session.closeCurrentPlaySession(outcome); }, [session]);
 
   const togglePause = useCallback(() => {
     setIsPaused((prev) => {
@@ -452,7 +457,7 @@ export const PuzzleGame = () => {
       return false;
     }
     pendingSessionEndReasonRef.current = "level_changed";
-    setSelectedArrow(null); setCameraOffset({ x: 0, z: 0 }); setCompletionSummary(null); setCurrentLevelIndex(nextIndex);
+    setSelectedArrow(null); camera.setCameraOffset({ x: 0, z: 0 }); setCurrentLevelIndex(nextIndex);
     return true;
   }, [allLevels, campaignProgress, orderedLevelIds, canSkipLevels, isTutorialActive, pushHudMessage]);
 
@@ -472,53 +477,21 @@ export const PuzzleGame = () => {
     pushHudMessage("Progress reset — starting over from Level 1", 2600);
   }, [goToLevelIndex, pushHudMessage]);
 
-  const isPlaceholderGrid = useCallback((levelGrid?: number[][]) => {
-    if (!levelGrid || levelGrid.length === 0) return true;
-    if (levelGrid.length === 1 && levelGrid[0]?.length === 1) return true;
-    return levelGrid.every(row => row.every(cell => cell === 5));
-  }, []);
-
-  const hasReadableLevelOverride = useCallback((levelId: number) => {
-    if (typeof window === "undefined") return false;
-    const raw = localStorage.getItem(`level_override_${levelId}`);
-    if (!raw) return false;
-    try {
-      const parsed = JSON.parse(raw) as unknown;
-      if (Array.isArray(parsed) && Array.isArray(parsed[0])) return true;
-      if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
-        const grid = (parsed as StoredLevelOverrideShape).grid;
-        if (Array.isArray(grid) && Array.isArray(grid[0])) return true;
-      }
-    } catch { return false; }
-    return false;
-  }, []);
-
-  const buildBaseGrid = useCallback((levelGrid: CellType[][]) => {
-    return levelGrid.map((row, y) => row.map((cell, x) => {
-      if ((cell >= 7 && cell <= 10) || cell === 11 || cell === 12 || cell === 13) {
-        const adjacentCells: CellType[] = [];
-        if (y > 0) adjacentCells.push(levelGrid[y - 1][x] as CellType);
-        if (y < levelGrid.length - 1) adjacentCells.push(levelGrid[y + 1][x] as CellType);
-        if (x > 0) adjacentCells.push(levelGrid[y][x - 1] as CellType);
-        if (x < row.length - 1) adjacentCells.push(levelGrid[y][x + 1] as CellType);
-        const terrainTypes = adjacentCells.filter(c => c !== 7 && c !== 8 && c !== 9 && c !== 10 && c !== 11 && c !== 12 && c !== 13 && c !== 2 && c !== 6).map((c) => (c === 18 || c === 19 || c === 20 ? 0 : c));
-        if (terrainTypes.length > 0) {
-          const counts = terrainTypes.reduce((acc, type) => { acc[type] = (acc[type] || 0) + 1; return acc; }, {} as Record<number, number>);
-          const mostCommon = Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
-          return Number(mostCommon) as CellType;
-        }
-        return 0;
-      }
-      return cell;
-    })) as CellType[][];
-  }, []);
-
   const applyLevelState = useCallback((level: LevelData) => {
     engine.applyLevelState(level);
     setSelectedArrow(null);
-    setCameraOffset({ x: 0, z: 0 });
+    camera.setCameraOffset({ x: 0, z: 0 });
     resetLevelTimer(level.timeLimitSeconds);
-  }, [engine, resetLevelTimer]);
+  }, [engine, camera, resetLevelTimer]);
+
+  // Nothing else loads the level into the simulation when currentLevel changes (only
+  // explicit reset/replay called applyLevelState) — without this, navigating to a new
+  // level never actually loads its grid; the sim silently keeps running the old one.
+  useEffect(() => {
+    if (!currentLevel) return;
+    applyLevelState(currentLevel);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [currentLevel?.id]);
 
   useEffect(() => {
     if (allLevels.length === 0) return;
@@ -565,7 +538,7 @@ export const PuzzleGame = () => {
     if (!isMobileLandscape) { autoMobileFullscreenAppliedRef.current = false; return; }
     if (autoMobileFullscreenAppliedRef.current) return;
     autoMobileFullscreenAppliedRef.current = true;
-    setIsFullscreenMode(true); setUserZoomTouched(false); setCameraOffset({ x: 0, z: 0 }); setSelectedArrow(null);
+    setIsFullscreenMode(true); camera.setUserZoomTouched(false); camera.setCameraOffset({ x: 0, z: 0 }); setSelectedArrow(null);
   }, [hasMeasuredOrientation, isMobile, isMobileLandscape]);
 
   useEffect(() => {
@@ -577,41 +550,33 @@ export const PuzzleGame = () => {
 
   useLayoutEffect(() => {
     if (!hasStartedGame || isBuilding) return;
-    const el = gestureSurfaceRef.current;
+    const el = camera.gestureSurfaceRef.current;
     if (!el) return;
     const raf = requestAnimationFrame(() => {
       const rect = el.getBoundingClientRect();
       if (rect.width < 40 || rect.height < 40) return;
-      setCameraOffset({ x: 0, z: 0 });
+      camera.setCameraOffset({ x: 0, z: 0 });
     });
     return () => cancelAnimationFrame(raf);
   }, [fitRevision, hasStartedGame, isBuilding, isFullscreenMode, viewMode]);
 
-  const portraitFitZoomRef = useRef(0);
-  const isMobilePortraitRef = useRef(false);
-
-  useEffect(() => { setCameraZoomIndex(isMobilePortraitRef.current ? portraitFitZoomRef.current : 22); setUserZoomTouched(false); }, [currentLevelIndex]);
-  useEffect(() => { if (isMobilePortrait && !userZoomTouched) setCameraZoomIndex(portraitFitZoomRef.current); }, [isMobilePortrait, userZoomTouched]);
+  useEffect(() => { camera.setCameraZoomIndex(isMobilePortrait ? camera.fitToWidthZoomIndex : 22); camera.setUserZoomTouched(false); }, [currentLevelIndex]);
+  useEffect(() => { if (isMobilePortrait && !camera.userZoomTouched) camera.setCameraZoomIndex(camera.fitToWidthZoomIndex); }, [isMobilePortrait, camera.userZoomTouched, camera.fitToWidthZoomIndex]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try { localStorage.setItem("stone-age-view-mode", viewMode); } catch {}
+    try { localStorage.setItem("stone-age-view-mode", viewMode); } catch { /* ignore storage errors */ }
   }, [viewMode]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try { localStorage.setItem("stone-age-fullscreen-mode", isFullscreenMode ? "1" : "0"); } catch {}
+    try { localStorage.setItem("stone-age-fullscreen-mode", isFullscreenMode ? "1" : "0"); } catch { /* ignore storage errors */ }
   }, [isFullscreenMode]);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try { localStorage.setItem("stone-age-show-thumbstick", showThumbstick ? "1" : "0"); } catch {}
+    try { localStorage.setItem("stone-age-show-thumbstick", showThumbstick ? "1" : "0"); } catch { /* ignore storage errors */ }
   }, [showThumbstick]);
-
-  useEffect(() => {
-    if (selectedArrow) { setIsSelectorActive(false); setSelectorPos({ x: selectedArrow.x, y: selectedArrow.y }); return; }
-    if (!isSelectorActive) setSelectorPos({ x: engine.localPlayerPos.x, y: engine.localPlayerPos.y });
-  }, [isSelectorActive, engine.localPlayerPos, selectedArrow]);
 
   const resetLevel = useCallback(() => {
     if (isTutorialActive) return;
@@ -621,6 +586,9 @@ export const PuzzleGame = () => {
     applyLevelState(levelToReset);
     pushHudMessage("Level reset");
   }, [isTutorialActive, currentLevel, applyLevelState, pushHudMessage]);
+
+  resetLevelRef.current = resetLevel;
+  goToLevelIndexRef.current = goToLevelIndex;
 
   const clearReplayTimer = useCallback(() => {
     if (replayIntervalRef.current != null) { window.clearTimeout(replayIntervalRef.current); replayIntervalRef.current = null; }
@@ -721,38 +689,37 @@ export const PuzzleGame = () => {
 
   const startLevelWhenReady = useCallback(() => {
     if (!levelTimeLimitSeconds || isTimerArmed || isTimeUp || isBuilding || isComplete) return;
-    if (timerRemainingMsRef.current <= 0) {
-      timerRemainingMsRef.current = levelTimeLimitSeconds * 1000;
-      setTimeLeftSeconds(levelTimeLimitSeconds);
+    if (session.timerRemainingMsRef.current <= 0) {
+      session.timerRemainingMsRef.current = levelTimeLimitSeconds * 1000;
     }
-    setIsTimeUp(false);
-    setIsTimerArmed(true);
+    session.setIsTimerArmed(true);
     pushHudMessage("Timer started — good luck!", 1600);
-  }, [isBuilding, isComplete, isTimeUp, isTimerArmed, levelTimeLimitSeconds, pushHudMessage]);
+  }, [isBuilding, isComplete, isTimeUp, isTimerArmed, levelTimeLimitSeconds, pushHudMessage, session]);
 
   const armAndStartTimer = useCallback(() => {
     if (levelTimeLimitSeconds) {
-      timerRemainingMsRef.current = levelTimeLimitSeconds * 1000;
-      setTimeLeftSeconds(levelTimeLimitSeconds);
+      session.timerRemainingMsRef.current = levelTimeLimitSeconds * 1000;
     }
-    setIsTimeUp(false);
-    setIsTimerArmed(true);
-  }, [levelTimeLimitSeconds]);
+    session.setIsTimerArmed(true);
+  }, [levelTimeLimitSeconds, session]);
 
   const startGameFromTitle = useCallback(() => {
-    setHasStartedGame(true);
+    session.setHasStartedGame(true);
     if (currentLevelIndex === 0 && !hasSeenCampaignIntro()) {
       setShowCampaignIntro(true);
       return;
     }
     armAndStartTimer();
-  }, [armAndStartTimer, currentLevelIndex]);
+  }, [armAndStartTimer, currentLevelIndex, session]);
 
   const handleCampaignIntroBegin = useCallback(() => {
     markCampaignIntroSeen();
     setShowCampaignIntro(false);
     armAndStartTimer();
   }, [armAndStartTimer]);
+
+  startGameFromTitleRef.current = startGameFromTitle;
+  startLevelWhenReadyRef.current = startLevelWhenReady;
 
   useEffect(() => {
     if (!tutorialsEnabled || isReplaying || isTutorialActive) return;
@@ -805,9 +772,28 @@ export const PuzzleGame = () => {
 
   useEffect(() => {
     if (!currentLevel || engine.renderGrid.length === 0) return;
-    const resolved = getLevelImageUrl(currentLevel.id);
-    setResolvedLevelImageUrl(resolved);
+    let cancelled = false;
+    void getLevelImageUrl(currentLevel.id).then((resolved) => {
+      if (!cancelled) setResolvedLevelImageUrl(resolved);
+    });
+    return () => { cancelled = true; };
   }, [currentLevel, engine.renderGrid.length]);
+
+  const campaignLevelCards: CampaignDialogLevel[] = useMemo(() => {
+    const highestUnlockedIndex = getHighestUnlockedLevelIndex(campaignProgress, orderedLevelIds);
+    return allLevels.map((level, index) => {
+      const record = getLevelCampaignRecord(campaignProgress, level.id);
+      return {
+        id: level.id,
+        theme: level.theme,
+        isCurrent: currentLevel?.id === level.id,
+        isCompleted: !!record?.completed,
+        isUnlocked: canSkipLevels || index <= highestUnlockedIndex,
+        bestMoves: record?.bestMoves ?? null,
+        bestTimeLeftSeconds: record?.bestTimeLeftSeconds ?? null,
+      };
+    });
+  }, [allLevels, campaignProgress, orderedLevelIds, currentLevel, canSkipLevels]);
 
   const levelBackground = resolvedLevelImageUrl;
   const activeThemeKey = currentLevel?.theme ?? "default";
@@ -845,23 +831,13 @@ export const PuzzleGame = () => {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    try { localStorage.setItem("stone-age-fullscreen-mode", isFullscreenMode ? "1" : "0"); } catch {}
-  }, [isFullscreenMode]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
-    try { localStorage.setItem("stone-age-show-thumbstick", showThumbstick ? "1" : "0"); } catch {}
-  }, [showThumbstick]);
-
-  useEffect(() => {
-    if (typeof window === "undefined") return;
     const doc = typeof document !== "undefined" ? document : null;
     if (!doc) return;
     const onChange = () => {
       if (!doc.fullscreenElement) {
         setIsFullscreenMode(false);
         if (prevZoomIndexRef.current != null) {
-          setCameraZoomIndex(prevZoomIndexRef.current);
+          camera.setCameraZoomIndex(prevZoomIndexRef.current);
           prevZoomIndexRef.current = null;
         }
       }
@@ -874,14 +850,14 @@ export const PuzzleGame = () => {
     const next = !isFullscreenMode;
     setIsFullscreenMode(next);
     if (next) {
-      prevZoomIndexRef.current = cameraZoomIndex;
-      setUserZoomTouched(false);
-      setCameraOffset({ x: 0, z: 0 });
+      prevZoomIndexRef.current = camera.cameraZoomIndex;
+      camera.setUserZoomTouched(false);
+      camera.setCameraOffset({ x: 0, z: 0 });
       setSelectedArrow(null);
     } else if (prevZoomIndexRef.current != null) {
-      setCameraZoomIndex(prevZoomIndexRef.current);
+      camera.setCameraZoomIndex(prevZoomIndexRef.current);
       prevZoomIndexRef.current = null;
-      setUserZoomTouched(true);
+      camera.setUserZoomTouched(true);
     }
     if (typeof document === "undefined") return;
     try {
@@ -895,7 +871,7 @@ export const PuzzleGame = () => {
         if (typeof exit === "function") await exit.call(el);
       }
     } catch { /* ignore */ }
-  }, [cameraZoomIndex, isFullscreenMode]);
+  }, [camera, isFullscreenMode]);
 
   const isCompact3DView = ENABLE_3D_GAMEPLAY_REDESIGN && viewMode === "3d";
   const useSplitHud = isMobile || isFullscreenMode || viewMode === "sprite" || viewMode === "top" || isCompact3DView;
@@ -932,6 +908,27 @@ export const PuzzleGame = () => {
     />
   );
 
+  const isStuck = useMemo(() => {
+    if (isBuilding || isComplete || isTimeUp || engine.localPlayer?.isGliding) return false;
+    const localPlayer = engine.renderPlayers.find((p) => p.isLocal);
+    if (!localPlayer) return false;
+    const DIRECTIONS = [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }];
+    return !DIRECTIONS.some(({ dx, dy }) => {
+      const probeState: GameState = {
+        grid: engine.renderGrid.map(row => [...row]),
+        baseGrid: engine.renderGrid.map(row => [...row]),
+        playerPos: localPlayer.pos,
+        inventory: { ...localPlayer.keys },
+        selectedArrow: null,
+        breakableRockStates: new Map(),
+        isGliding: false,
+        isComplete: false,
+      };
+      const outcome = attemptPlayerMove(probeState, dx, dy);
+      return !!(outcome.newPlayerPos || outcome.glidePath);
+    });
+  }, [engine.renderGrid, engine.renderPlayers, isBuilding, isComplete, isTimeUp, engine.localPlayer?.isGliding]);
+
   const restartLevelButton = (
     <Button
       onClick={resetLevel}
@@ -959,7 +956,7 @@ export const PuzzleGame = () => {
     <>
       {campaignDialog}
       <Button
-        onClick={() => { setUserZoomTouched(true); setCameraZoomIndex((i) => Math.max(camera.fitToWidthZoomIndex, i - 1)); }}
+        onClick={() => { camera.setUserZoomTouched(true); camera.setCameraZoomIndex((i) => Math.max(camera.fitToWidthZoomIndex, i - 1)); }}
         variant="ghost"
         size="sm"
         className="h-9 w-9 p-0 text-base hover:bg-primary/20"
@@ -969,7 +966,7 @@ export const PuzzleGame = () => {
         −
       </Button>
       <Button
-        onClick={() => { setUserZoomTouched(true); setCameraZoomIndex((i) => Math.min(camera.cameraZoomLevels.length - 1, i + 1)); }}
+        onClick={() => { camera.setUserZoomTouched(true); camera.setCameraZoomIndex((i) => Math.min(CAMERA_ZOOM_LEVELS.length - 1, i + 1)); }}
         variant="ghost"
         size="sm"
         className="h-9 w-9 p-0 text-base hover:bg-primary/20"
@@ -983,13 +980,13 @@ export const PuzzleGame = () => {
           onClick={() => {
             setViewMode((prev) => {
               const modes = ["3d", "fps", "2d", "sprite", "top"] as const;
-              const idx = modes.indexOf(prev as any);
+              const idx = modes.indexOf(prev);
               const next = modes[(idx + 1) % modes.length];
               return next;
             });
-            setCameraZoomIndex(22);
-            setUserZoomTouched(false);
-            setCameraOffset({ x: 0, z: 0 });
+            camera.setCameraZoomIndex(22);
+            camera.setUserZoomTouched(false);
+            camera.setCameraOffset({ x: 0, z: 0 });
           }}
           variant="ghost"
           size="sm"
@@ -1063,9 +1060,9 @@ export const PuzzleGame = () => {
           ⛶
         </Button>
       )}
-      {!isFullscreenMode && (cameraOffset.x !== 0 || cameraOffset.z !== 0) && (
+      {!isFullscreenMode && (camera.cameraOffset.x !== 0 || camera.cameraOffset.z !== 0) && (
         <Button
-          onClick={() => { setCameraOffset({ x: 0, z: 0 }); pushHudMessage("View reset"); }}
+          onClick={() => { camera.setCameraOffset({ x: 0, z: 0 }); pushHudMessage("View reset"); }}
           variant="ghost"
           size="sm"
           className="h-9 px-2 text-xs hover:bg-primary/20"
@@ -1077,32 +1074,10 @@ export const PuzzleGame = () => {
     </>
   );
 
-  const isStuck = useMemo(() => {
-    if (isBuilding || isComplete || isTimeUp || engine.localPlayer?.isGliding) return false;
-    const localPlayer = engine.renderPlayers.find((p) => p.isLocal);
-    if (!localPlayer) return false;
-    const DIRECTIONS = [{ dx: 0, dy: -1 }, { dx: 0, dy: 1 }, { dx: -1, dy: 0 }, { dx: 1, dy: 0 }];
-    return !DIRECTIONS.some(({ dx, dy }) => {
-      const probeState: GameState = {
-        grid: engine.renderGrid.map(row => [...row]),
-        baseGrid: engine.renderGrid.map(row => [...row]),
-        playerPos: localPlayer.pos,
-        inventory: { ...localPlayer.keys },
-        selectedArrow: null,
-        breakableRockStates: new Map(),
-        isGliding: false,
-        isComplete: false,
-      };
-      const outcome = attemptPlayerMove(probeState, dx, dy);
-      return !!(outcome.newPlayerPos || outcome.glidePath);
-    });
-  }, [engine.renderGrid, engine.renderPlayers, isBuilding, isComplete, isTimeUp, engine.localPlayer?.isGliding]);
-
   const nextLevel = useCallback(() => {
     if (currentLevelIndex < allLevels.length - 1) {
       const toLevel = allLevels[currentLevelIndex + 1];
       if (currentLevel && toLevel) {
-        setIsComplete(false);
         setPendingLevelTransition({ fromLevelId: currentLevel.id, toLevelId: toLevel.id, toIndex: currentLevelIndex + 1 });
       } else {
         goToLevelIndex(currentLevelIndex + 1);
@@ -1116,46 +1091,9 @@ export const PuzzleGame = () => {
     if (currentLevelIndex > 0) goToLevelIndex(currentLevelIndex - 1);
   }, [currentLevelIndex, goToLevelIndex]);
 
-  useEffect(() => {
-    const handleKeyPress = (e: KeyboardEvent) => {
-      if (isBuilding || isTutorialActive) return;
-      const key = e.key;
-      const isStartKey = key === " " || key === "Enter" || e.code === "Space";
-      if (e.repeat && isStartKey) { e.preventDefault(); return; }
-      const isUp = key === "ArrowUp" || key === "w" || key === "W";
-      const isDown = key === "ArrowDown" || key === "s" || key === "S";
-      const isLeft = key === "ArrowLeft" || key === "a" || key === "A";
-      const isRight = key === "ArrowRight" || key === "d" || key === "D";
-      if (isStartKey && isKeyboardShortcutTarget(e.target)) {
-        if (!session.hasStartedGame) { e.preventDefault(); startGameFromTitle(); return; }
-        if (isWaitingToStart) { e.preventDefault(); startLevelWhenReady(); return; }
-      }
-      if (isStartKey) { if (!isKeyboardShortcutTarget(e.target)) return; e.preventDefault(); controls.toggleKeyboardSelection(); return; }
-      if (controls.isSelectorActive && !selectedArrow) {
-        if (isUp) { e.preventDefault(); controls.moveKeyboardSelector(0, -1); return; }
-        if (isDown) { e.preventDefault(); controls.moveKeyboardSelector(0, 1); return; }
-        if (isLeft) { e.preventDefault(); controls.moveKeyboardSelector(-1, 0); return; }
-        if (isRight) { e.preventDefault(); controls.moveKeyboardSelector(1, 0); return; }
-      }
-      switch (key) {
-        case "ArrowUp": case "w": case "W": e.preventDefault(); controls.queueMove(0, -1); break;
-        case "ArrowDown": case "s": case "S": e.preventDefault(); controls.queueMove(0, 1); break;
-        case "ArrowLeft": case "a": case "A": e.preventDefault(); controls.queueMove(-1, 0); break;
-        case "ArrowRight": case "d": case "D": e.preventDefault(); controls.queueMove(1, 0); break;
-        case "r": case "R": e.preventDefault(); resetLevel(); break;
-        case "n": case "N":
-          e.preventDefault();
-          if (currentLevelIndex < allLevels.length - 1 && goToLevelIndex(currentLevelIndex + 1)) pushHudMessage("Skipped to next level");
-          break;
-        case "p": case "P":
-          e.preventDefault();
-          if (currentLevelIndex > 0 && goToLevelIndex(currentLevelIndex - 1)) pushHudMessage("Previous level");
-          break;
-      }
-    };
-    window.addEventListener("keydown", handleKeyPress);
-    return () => window.removeEventListener("keydown", handleKeyPress);
-  }, [isBuilding, isTutorialActive, session.hasStartedGame, isWaitingToStart, controls, selectedArrow, resetLevel, currentLevelIndex, allLevels.length, goToLevelIndex, pushHudMessage, startGameFromTitle, startLevelWhenReady]);
+  // Keyboard shortcuts (move/select/reset/skip level/start) are handled inside
+  // useGameControls' own keydown listener, which now receives the real callbacks above
+  // via the forwarding refs. A second listener here would double-fire every keypress.
 
   if (!hasStartedGame) {
     return (
@@ -1219,7 +1157,7 @@ export const PuzzleGame = () => {
       <TouchControls
         onMove={controls.queueMove}
         disabled={isComplete || isBuilding || isTimeUp || shouldRotateGate || isWaitingToStart || isPaused}
-        targetRef={gestureSurfaceRef}
+        targetRef={camera.gestureSurfaceRef}
       />
       {isMobile && showThumbstick && (
         <Thumbstick
@@ -1310,10 +1248,10 @@ export const PuzzleGame = () => {
                   </Button>
                 </div>
                 <div className="flex items-center gap-1">
-                  <Button onClick={() => setCameraZoomIndex((i) => Math.max(camera.fitToWidthZoomIndex, i - 1))} variant="ghost" size="sm" className="h-8 w-8 p-0 text-white" disabled={!camera.canZoomOut}>−</Button>
-                  <Button onClick={() => setCameraZoomIndex((i) => Math.min(camera.cameraZoomLevels.length - 1, i + 1))} variant="ghost" size="sm" className="h-8 w-8 p-0 text-white" disabled={!camera.canZoomIn}>+</Button>
+                  <Button onClick={() => camera.setCameraZoomIndex((i) => Math.max(camera.fitToWidthZoomIndex, i - 1))} variant="ghost" size="sm" className="h-8 w-8 p-0 text-white" disabled={!camera.canZoomOut}>−</Button>
+                  <Button onClick={() => camera.setCameraZoomIndex((i) => Math.min(CAMERA_ZOOM_LEVELS.length - 1, i + 1))} variant="ghost" size="sm" className="h-8 w-8 p-0 text-white" disabled={!camera.canZoomIn}>+</Button>
                   {canUseViewSwitcher && (
-                    <Button onClick={() => setViewMode((prev) => { const modes = ["3d", "fps", "2d", "sprite", "top"] as const; const idx = modes.indexOf(prev as any); return modes[(idx + 1) % modes.length]; })} variant="ghost" size="sm" className="h-8 px-2 text-[10px] font-black text-white">
+                    <Button onClick={() => setViewMode((prev) => { const modes = ["3d", "fps", "2d", "sprite", "top"] as const; const idx = modes.indexOf(prev); return modes[(idx + 1) % modes.length]; })} variant="ghost" size="sm" className="h-8 px-2 text-[10px] font-black text-white">
                       {viewMode.toUpperCase()}
                     </Button>
                   )}
@@ -1335,7 +1273,7 @@ export const PuzzleGame = () => {
               </div>
             )}
             <div
-              ref={gestureSurfaceRef}
+              ref={camera.gestureSurfaceRef}
               className="absolute inset-0"
               {...camera.handlers}
             >
@@ -1345,13 +1283,13 @@ export const PuzzleGame = () => {
                   cavePos={engine.renderCavePos}
                   playerStart={currentLevel?.playerStart ?? null}
                   selectedArrow={selectedArrow}
-                  selectorPos={isSelectorActive && !selectedArrow ? controls.selectorPos : null}
+                  selectorPos={controls.isSelectorActive && !selectedArrow ? controls.selectorPos : null}
                   players={engine.renderPlayers}
                   zoomFactor={camera.cameraZoomFactor}
                   fullBleed={isFullscreenMode}
                   rotateUpright={isMobilePortrait}
                   theme={currentLevel.theme}
-                  idleArrowHintDirections={{}}
+                  idleArrowHintDirections={[]}
                   levelId={currentLevel?.id ?? null}
                   crumbleAnimations={engine.crumbleAnimations}
                   onArrowClick={(x, y) => {
@@ -1387,13 +1325,13 @@ export const PuzzleGame = () => {
                   cavePos={engine.renderCavePos}
                   playerStart={currentLevel?.playerStart ?? null}
                   selectedArrow={selectedArrow}
-                  selectorPos={isSelectorActive && !selectedArrow ? controls.selectorPos : null}
+                  selectorPos={controls.isSelectorActive && !selectedArrow ? controls.selectorPos : null}
                   players={engine.renderPlayers}
                   zoomFactor={camera.cameraZoomFactor * 1.04}
                   fullBleed={isFullscreenMode}
                   rotateUpright={isMobilePortrait}
                   theme={currentLevel.theme}
-                  idleArrowHintDirections={{}}
+                  idleArrowHintDirections={[]}
                   levelId={currentLevel?.id ?? null}
                   crumbleAnimations={engine.crumbleAnimations}
                   onArrowClick={(x, y) => {
@@ -1431,12 +1369,12 @@ export const PuzzleGame = () => {
                   levelImageUrl={resolvedLevelImageUrl}
                   playerStart={currentLevel?.playerStart ?? null}
                   selectedArrow={selectedArrow}
-                  selectorPos={isSelectorActive && !selectedArrow ? controls.selectorPos : null}
+                  selectorPos={controls.isSelectorActive && !selectedArrow ? controls.selectorPos : null}
                   players={engine.renderPlayers}
                   zoomFactor={camera.cameraZoomFactor}
                   fullBleed={isFullscreenMode}
                   rotateUpright={isMobilePortrait}
-                  idleArrowHintDirections={{}}
+                  idleArrowHintDirections={[]}
                   crumbleAnimations={engine.crumbleAnimations}
                   onArrowClick={(x, y) => {
                     if (engine.localPlayer?.isGliding) return;
@@ -1470,7 +1408,7 @@ export const PuzzleGame = () => {
                   grid={engine.renderGrid}
                   cavePos={engine.renderCavePos}
                   selectedArrow={selectedArrow}
-                  selectorPos={isSelectorActive && !selectedArrow ? controls.selectorPos : null}
+                  selectorPos={controls.isSelectorActive && !selectedArrow ? controls.selectorPos : null}
                   cameraOffset={camera.cameraOffset}
                   zoomFactor={camera.cameraZoomFactor}
                   viewMode={viewMode}
@@ -1620,7 +1558,7 @@ export const PuzzleGame = () => {
               </div>
             </div>
           )}
-          {isComplete && completionSummary && (
+          {isComplete && completionSummary && !pendingLevelTransition && (
             <div className="absolute inset-0 z-[70] flex items-center justify-center bg-black/55 px-3 py-2 backdrop-blur-sm sm:px-4">
               <div className="pointer-events-auto flex max-h-[calc(100svh-1rem)] w-full max-w-3xl flex-col overflow-hidden rounded-[24px] border border-white/15 bg-stone-950/92 p-3 text-stone-50 shadow-2xl sm:rounded-[28px] sm:p-5 md:p-6">
                 <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1">
