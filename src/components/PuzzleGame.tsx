@@ -249,6 +249,18 @@ export const PuzzleGame = () => {
   const remoteArrowHintMoveOriginRef = useRef<{ x: number; y: number } | null>(null);
   const [musicEnabled, setMusicEnabledState] = useState(() => getMusicEnabled());
   const musicElRef = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const el = musicElRef.current;
+    if (!el) return;
+    if (musicEnabled) {
+      // Browsers block autoplay-with-sound until the page has seen a user gesture; by the time
+      // this component mounts, signing in through PlayerAuthGate has already provided one, so
+      // this normally succeeds. Swallow a rejection rather than throw if it's still blocked.
+      void el.play().catch(() => {});
+    } else {
+      el.pause();
+    }
+  }, [musicEnabled]);
   const [selectedArrow, setSelectedArrow] = useState<{ x: number, y: number } | null>(null);
   const [isBuilding, setIsBuilding] = useState(false);
   const [buildStatus, setBuildStatus] = useState<string>("");
@@ -960,13 +972,15 @@ export const PuzzleGame = () => {
           ? "h-12 w-12 p-0 text-2xl font-black border-amber-300/60 bg-amber-400/15 text-amber-200 hover:bg-amber-400/25"
           : isCompact3DView
             ? "h-10 w-10 shrink-0 p-0 text-xl font-black border-amber-300/50 bg-amber-400/10 text-amber-200 hover:bg-amber-400/20"
-            : "h-9 gap-1.5 px-3 text-base font-semibold hover:bg-primary/20",
+            : showGameTools
+              ? "h-9 w-9 p-0 text-base font-semibold hover:bg-primary/20"
+              : "h-9 gap-1.5 px-3 text-base font-semibold hover:bg-primary/20",
         isStuck ? "animate-stuck-hint-pulse" : "",
       ].join(" ")}
       title="Restart level (R)"
     >
       <RotateCcw className="h-5 w-5" />
-      {!isMobilePortrait && !isCompact3DView && (
+      {!isMobilePortrait && !isCompact3DView && !showGameTools && (
         <span className="text-sm">Restart Level</span>
       )}
     </Button>
@@ -1170,6 +1184,7 @@ export const PuzzleGame = () => {
 
   return (
     <div className={`relative flex h-[100svh] w-full flex-col overflow-hidden ${isCompact3DView ? 'bg-[#081214]' : 'bg-black'}`}>
+      <audio ref={musicElRef} src={phoneageMusicUrl} loop preload="auto" />
       <div className={`absolute inset-0 bg-gradient-to-br ${currentLevel.theme ? themes[currentLevel.theme].background : 'from-amber-50 to-orange-100'} ${isCompact3DView ? 'opacity-20' : 'opacity-28'}`} />
       {levelBackground && (
         <div
@@ -1298,15 +1313,31 @@ export const PuzzleGame = () => {
             </div>
           )}
 
+          {/* Desktop: Restart Level sits at the opposite (bottom-left) corner from the game-tools
+              (settings) toggle, rather than crowding the same bottom-right cluster mobile uses. */}
+          {!isMobile && (
+            <div
+              className="pointer-events-none fixed bottom-2 left-2 z-50"
+              style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+            >
+              <div className="pointer-events-auto">
+                {restartLevelButton}
+              </div>
+            </div>
+          )}
+
           <div
             ref={bottomHudBarRef}
             className="pointer-events-none fixed bottom-2 right-2 z-50 flex max-w-[calc(100vw-1rem)] items-end justify-end gap-2"
             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           >
-            {/* Restart Level — always visible, outside the tools toggle */}
-            <div className="pointer-events-auto">
-              {restartLevelButton}
-            </div>
+            {/* Mobile keeps Restart Level here, outside the tools toggle; desktop renders it at
+                bottom-left instead (above). */}
+            {isMobile && (
+              <div className="pointer-events-auto">
+                {restartLevelButton}
+              </div>
+            )}
             {showGameTools && (
               <div className="pointer-events-auto flex max-w-[calc(100vw-4.75rem)] items-center gap-1 overflow-x-auto rounded-lg border border-white/15 bg-[#12130f]/92 px-1 py-1 shadow-[0_12px_42px_rgba(0,0,0,0.55)] backdrop-blur-xl">
                 {secondaryHudButtons}
@@ -1328,7 +1359,7 @@ export const PuzzleGame = () => {
 
           <div className="relative flex-1 min-h-0">
             {isPaused && (
-              <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/60 backdrop-blur-sm">
+              <div className="absolute inset-0 z-[60] flex items-center justify-center bg-black/30 backdrop-blur-xl">
                 <div className="flex flex-col items-center gap-3 rounded-2xl border border-white/10 bg-stone-950/90 px-8 py-6 text-stone-50 shadow-2xl">
                   <Pause className="h-10 w-10 text-amber-200" />
                   <div className="text-lg font-black uppercase tracking-[0.16em] text-amber-100">Paused</div>
