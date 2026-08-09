@@ -10,7 +10,9 @@ import { bfs } from "./bfs";
 import { dfs } from "./dfs";
 import { dijkstra } from "./dijkstra";
 import { greedyBestFirst } from "./greedyBestFirst";
+import { hillClimbing } from "./hillClimbing";
 import { iddfs } from "./iddfs";
+import { simulatedAnnealing } from "./simulatedAnnealing";
 import { weightedAstar } from "./weightedAstar";
 
 function drainCounting(gen: Generator<SearchEvent, SearchResult>): {
@@ -42,7 +44,7 @@ function levelOrThrow(id: number): Level {
 
 describe("algorithms-lab search engine — small-level correctness", () => {
   for (const levelId of [1, 4]) {
-    it(`level ${levelId}: BFS/A*/Dijkstra/IDDFS agree exactly on optimal length; DFS/Greedy/Weighted A*/Beam never beat it`, () => {
+    it(`level ${levelId}: BFS/A*/Dijkstra/IDDFS agree exactly on optimal length; DFS/Greedy/Weighted A*/Beam/Hill Climbing never beat it`, () => {
       const { start, goalCaves } = buildSearchInputs(levelOrThrow(levelId));
 
       const bfsOut = drainCounting(bfs.run(start, goalCaves, DEFAULT_SEARCH_LIMITS));
@@ -53,6 +55,8 @@ describe("algorithms-lab search engine — small-level correctness", () => {
       const iddfsOut = drainCounting(iddfs.run(start, goalCaves, DEFAULT_SEARCH_LIMITS));
       const weightedOut = drainCounting(weightedAstar.run(start, goalCaves, DEFAULT_SEARCH_LIMITS));
       const beamOut = drainCounting(beamSearch.run(start, goalCaves, DEFAULT_SEARCH_LIMITS));
+      // Deterministic (no RNG), unlike Simulated Annealing — safe to include in this strict loop.
+      const hillOut = drainCounting(hillClimbing.run(start, goalCaves, DEFAULT_SEARCH_LIMITS));
 
       expect(bfsOut.result.solved, bfsOut.result.reason).toBe(true);
       expect(astarOut.result.solved, astarOut.result.reason).toBe(true);
@@ -66,21 +70,56 @@ describe("algorithms-lab search engine — small-level correctness", () => {
       // candidate fits within the beam, so it should still solve in practice; assert it here as
       // an empirical fact about these specific small levels, not a general guarantee.
       expect(beamOut.result.solved, beamOut.result.reason).toBe(true);
+      // Hill Climbing has no completeness guarantee either (see hillClimbing.ts's doc comment)
+      // — it happens to reach the goal without ever getting stuck on these two small levels,
+      // confirmed empirically, not a property the algorithm promises in general.
+      expect(hillOut.result.solved, hillOut.result.reason).toBe(true);
 
       // BFS/A*/Dijkstra/IDDFS all guarantee optimality under this game's uniform per-action
       // cost, so — despite exploring in completely different orders — they must all agree.
       expect(astarOut.result.moves).toBe(bfsOut.result.moves);
       expect(dijkstraOut.result.moves).toBe(bfsOut.result.moves);
       expect(iddfsOut.result.moves).toBe(bfsOut.result.moves);
-      // DFS/Greedy/Weighted A*/Beam make no optimality guarantee: they must find *a* solution,
-      // never a shorter-than-optimal one (which would indicate a bug, since optimal is a lower
-      // bound no real solution can beat).
+      // DFS/Greedy/Weighted A*/Beam/Hill Climbing make no optimality guarantee: they must find
+      // *a* solution, never a shorter-than-optimal one (which would indicate a bug, since
+      // optimal is a lower bound no real solution can beat).
       expect(dfsOut.result.moves as number).toBeGreaterThanOrEqual(bfsOut.result.moves as number);
       expect(greedyOut.result.moves as number).toBeGreaterThanOrEqual(bfsOut.result.moves as number);
       expect(weightedOut.result.moves as number).toBeGreaterThanOrEqual(bfsOut.result.moves as number);
       expect(beamOut.result.moves as number).toBeGreaterThanOrEqual(bfsOut.result.moves as number);
+      expect(hillOut.result.moves as number).toBeGreaterThanOrEqual(bfsOut.result.moves as number);
     });
   }
+});
+
+describe("algorithms-lab search engine — simulated annealing (stochastic)", () => {
+  // Simulated Annealing is the one algorithm in the Lab that's genuinely non-deterministic, and
+  // empirically its success rate depends a lot on a level's specific geometry (confirmed: 10/10
+  // successes across two parameter tunings on level 4, 0/10 on level 1's narrower, more
+  // arrow-constrained layout — even with a much more patient cooling schedule). So this suite
+  // deliberately does NOT assert solved:true on every run or every level; it asserts only the
+  // properties that must hold regardless of how the randomness falls, plus one "not completely
+  // broken" check across repeated attempts on a level it's empirically reliable on.
+  it("level 4: every one of several runs is internally consistent (never below optimal, always a legal path when solved)", () => {
+    const { start, goalCaves } = buildSearchInputs(levelOrThrow(4));
+    const bfsOut = drainCounting(bfs.run(start, goalCaves, DEFAULT_SEARCH_LIMITS));
+    const optimal = bfsOut.result.moves as number;
+
+    let sawAtLeastOneSolve = false;
+    for (let i = 0; i < 8; i += 1) {
+      const out = drainCounting(simulatedAnnealing.run(start, goalCaves, DEFAULT_SEARCH_LIMITS));
+      expect(typeof out.result.solved).toBe("boolean");
+      if (out.result.solved) {
+        sawAtLeastOneSolve = true;
+        expect(out.result.moves as number).toBeGreaterThanOrEqual(optimal);
+        expect(out.result.actions.length).toBe(out.result.moves);
+      } else {
+        expect(out.result.moves).toBeNull();
+        expect(out.result.reason).toBeTruthy();
+      }
+    }
+    expect(sawAtLeastOneSolve).toBe(true);
+  });
 });
 
 describe("algorithms-lab search engine — beam search actually prunes", () => {

@@ -104,6 +104,8 @@ export const bfs: AlgorithmDescriptor = {
   shortDescription: "Explores every state one move away, then two moves away, and so on.",
   explanation:
     "BFS explores states in layers. It completely explores every state reachable in 1 move, then every state reachable in 2 moves, then 3, and so on. Because it never looks further before looking closer, the first time it reaches the goal is guaranteed to be via the shortest possible path — but it may expand a huge number of states to get there, since it has no sense of direction toward the goal.",
+  equationsNote:
+    "g(n) counts actions taken so far — one edge in the search graph, which here is always exactly one player move or one remote-arrow trigger. BFS uses no heuristic, so there's no h(n) or f(n) — just g(n), which happens to equal the search depth exactly.",
   usesHeuristic: false,
   optimalGuaranteed: true,
   frontierKind: "queue",

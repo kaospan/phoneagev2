@@ -111,6 +111,8 @@ export const greedyBestFirst: AlgorithmDescriptor = {
   shortDescription: "Always expands whichever state looks closest to the goal right now.",
   explanation:
     "Greedy Best-First Search chooses the state that appears closest to the goal according to the heuristic h(n) — the estimated remaining distance. It completely ignores g(n), how far it already walked to get there. That makes it fast when the heuristic points the right way, but it can walk straight into a dead end (a wall or locked door blocking the straight-line path) and have to backtrack, sometimes producing a much longer solution than necessary.",
+  equationsNote:
+    "h(n) is the Manhattan (straight-line, grid-tile) distance from a state's player position to the nearest goal tile — measured in tiles, not actions. Most actions move the player exactly one tile, so tiles and actions usually match, but this game's arrow-glides and teleports can cover several tiles in a single action, so h(n) only estimates remaining actions, never promises them. Greedy ranks purely by h(n) and never looks at g(n), how many actions it already spent.",
   usesHeuristic: true,
   optimalGuaranteed: false,
   frontierKind: "priority-h",

@@ -161,6 +161,8 @@ export const astar: AlgorithmDescriptor = {
   shortDescription: "Balances distance already traveled against estimated distance remaining.",
   explanation:
     "A* combines the cost already spent, g(n), with an estimate of the remaining cost, h(n), and always expands the state with the smallest total f(n) = g(n) + h(n). Unlike Greedy, it doesn't ignore the path so far — a state that looks close to the goal but required a long detour to reach loses priority to one that's slightly farther but cheaper overall. A* is guaranteed to find the shortest solution whenever h(n) never overestimates the true remaining distance. Straight-line (Manhattan) distance usually satisfies that, but this game's arrow-glides and teleports let a single move cover unusually much ground, which can occasionally make h(n) look larger than the true remaining cost — so this implementation always double-checks every equally-promising alternative rather than trusting the heuristic blindly, and still expands far fewer states than BFS.",
+  equationsNote:
+    "g(n) is actions taken so far; h(n) is the Manhattan tile-distance estimate described above. f(n) = g(n) + h(n) is just their sum, used purely to rank states — it isn't itself a count of anything real. Because h(n) measures tiles while g(n) measures actions, f(n) technically mixes two units — harmless for A*'s guarantee in general (every tile of h(n) needs *at least* one more action, so it's still a valid lower bound almost everywhere), but exactly the subtlety this implementation had to get right at the specific states where it isn't — see this file's doc comment for a real bug that came from underestimating that.",
   usesHeuristic: true,
   optimalGuaranteed: true,
   frontierKind: "priority-f",

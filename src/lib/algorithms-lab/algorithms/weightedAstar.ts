@@ -134,6 +134,8 @@ export const weightedAstar: AlgorithmDescriptor = {
   shortDescription: `Like A*, but the heuristic counts ${ASTAR_WEIGHT}× as much — faster, no longer guaranteed shortest.`,
   explanation:
     `Weighted A* uses f(n) = g(n) + ${ASTAR_WEIGHT}·h(n) instead of A*'s f(n) = g(n) + h(n) — the heuristic's estimate is trusted more than the cost actually spent. That pulls the search closer to Greedy's behavior: it commits harder to states that look close to the goal, expanding fewer states in exchange for giving up A*'s optimality guarantee. A well-known bound still holds in the textbook case (weighted A* with an admissible h is never more than ${ASTAR_WEIGHT}× the optimal length) — a good illustration of a "tunable" search: dial the weight from 1 (A*) up toward Greedy, trading solution quality for speed as you go.`,
+  equationsNote:
+    `Same units as A*: g(n) counts actions, h(n) counts tiles of estimated distance. The only change is the ${ASTAR_WEIGHT} multiplying h(n) — a plain, unitless weight, not a distance itself. It scales how much one tile of estimate counts relative to one action already spent: at weight 1 this is exactly A*; the higher the weight climbs, the less g(n) matters at all, sliding toward Greedy's behavior.`,
   usesHeuristic: true,
   optimalGuaranteed: false,
   frontierKind: "priority-f",

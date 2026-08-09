@@ -20,6 +20,7 @@ const REJECT_REASON_LABEL: Record<RejectReason, string> = {
   visited: "already visited",
   "worse-path": "found a cheaper path already",
   "beam-pruned": "didn't make the cut this layer",
+  "annealing-rejected": "looked worse, and the cooled-down odds said no",
 };
 
 function eventDetail(event: SearchEvent): string {

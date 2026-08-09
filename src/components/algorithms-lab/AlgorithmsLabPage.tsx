@@ -35,8 +35,8 @@ export const AlgorithmsLabPage: React.FC = () => {
   const searchInputs = useMemo(() => (level ? buildSearchInputs(level) : null), [level]);
 
   return (
-    <div className="min-h-screen bg-background text-foreground">
-      <div className="mx-auto max-w-6xl space-y-6 p-4 sm:p-6">
+    <div className="h-full w-full overflow-y-auto bg-background text-foreground">
+      <div className="mx-auto max-w-6xl space-y-6 p-4 pb-12 sm:p-6 sm:pb-12">
         <header className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h1 className="text-2xl font-bold tracking-tight">Algorithms Lab</h1>

@@ -104,6 +104,8 @@ export const dfs: AlgorithmDescriptor = {
   shortDescription: "Commits to one path as deep as it can go before backtracking.",
   explanation:
     "DFS commits to one path as deep as possible before backtracking. It picks a move, then a move from that state, then a move from that state, diving as deep as it can — only backing up once it hits a dead end. Because it never reconsiders a shallower alternative once it's gone deep, the path it finds can be far longer than necessary, and it can spend a long time wandering before it happens to stumble onto the goal.",
+  equationsNote:
+    "Same as BFS: g(n) is the number of actions taken so far, equal to depth. DFS uses no heuristic, so g(n) is the only number in play — but unlike BFS, a large g(n) here doesn't signal a problem; DFS commits to depth on purpose.",
   usesHeuristic: false,
   optimalGuaranteed: false,
   frontierKind: "stack",

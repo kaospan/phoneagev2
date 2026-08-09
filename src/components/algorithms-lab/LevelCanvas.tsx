@@ -165,7 +165,20 @@ export const LevelCanvas: React.FC<LevelCanvasProps> = ({
   return (
     <canvas
       ref={canvasRef}
-      style={{ width, height, display: "block" }}
+      // CSS size is intentionally decoupled from the width/height props above (those still set
+      // the drawing-buffer resolution). width:100% + maxWidth lets the box shrink to fit a narrow
+      // phone viewport instead of forcing a fixed pixel width that could overflow it; minWidth:0
+      // overrides the browser's default "don't shrink a replaced element below its intrinsic
+      // size" behavior, which otherwise re-applies here since devicePixelRatio scaling can make
+      // the canvas's actual drawing-buffer size (the intrinsic size) 2-3x larger than width/height.
+      style={{
+        width: "100%",
+        maxWidth: width,
+        height: "auto",
+        aspectRatio: `${width} / ${height}`,
+        minWidth: 0,
+        display: "block",
+      }}
       className={className}
       role="img"
       aria-label="Level grid"

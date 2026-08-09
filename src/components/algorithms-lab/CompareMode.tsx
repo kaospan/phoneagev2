@@ -174,7 +174,7 @@ export const CompareMode: React.FC<CompareModeProps> = ({ grid, cavePos, playerS
           </div>
 
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <p className="text-xs font-medium text-muted-foreground">{nameA} — explored states</p>
               <LevelCanvas
                 grid={grid}
@@ -186,7 +186,7 @@ export const CompareMode: React.FC<CompareModeProps> = ({ grid, cavePos, playerS
                 height={200}
               />
             </div>
-            <div className="space-y-1">
+            <div className="min-w-0 space-y-1">
               <p className="text-xs font-medium text-muted-foreground">{nameB} — explored states</p>
               <LevelCanvas
                 grid={grid}

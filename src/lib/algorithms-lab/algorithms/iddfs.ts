@@ -133,6 +133,8 @@ export const iddfs: AlgorithmDescriptor = {
   shortDescription: "Repeats a depth-limited DFS with a growing limit — DFS's memory, BFS's guarantee.",
   explanation:
     "IDDFS runs a depth-limited DFS with limit 1, then throws that away and runs a fresh depth-limited DFS with limit 2, then limit 3, and so on. Each pass revisits everything the previous pass already saw — that's real, deliberate waste. What it buys back is BFS's optimality guarantee (the first pass whose limit reaches the goal does so at the shallowest possible depth) using only DFS's tiny memory footprint, since a depth-limited DFS never needs to hold more than one root-to-leaf path at a time. Watch the stats: expanded-state counts climb pass over pass, often ending up well above plain BFS's count for the same final answer — that's the price of never remembering a wide frontier.",
+  equationsNote:
+    "Same units as BFS/DFS: g(n) is actions taken so far, equal to depth. No heuristic is used, so there's no h(n) or f(n). The one extra number worth watching is the current pass's depth limit itself (shown in the frontier diagram above), which resets to 0 and climbs by 1 every time a fresh pass starts.",
   usesHeuristic: false,
   optimalGuaranteed: true,
   frontierKind: "iterative-deepening",

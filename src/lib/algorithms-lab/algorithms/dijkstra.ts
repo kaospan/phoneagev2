@@ -127,6 +127,8 @@ export const dijkstra: AlgorithmDescriptor = {
   shortDescription: "Expands the cheapest-so-far state first — no heuristic, no guessing.",
   explanation:
     "Dijkstra's algorithm always expands the state with the smallest cost-so-far, g(n). It uses no heuristic at all — no estimate of remaining distance, just the real cost already spent. That makes it optimal for any graph, including ones where different moves cost different amounts. In Phoneage, every action costs exactly 1, so g(n) and depth are the same thing — which means Dijkstra explores in the same layer-by-layer order as BFS. Its real advantage — handling varying move costs — doesn't get to show off on a level where every move is worth the same.",
+  equationsNote:
+    "g(n) is actions taken so far, same meaning as BFS's. Dijkstra defines h(n) as always exactly 0 — not 'unknown', a deliberate zero — so f(n) = g(n) + 0 = g(n). That's the actual reason its priority order collapses to BFS's on this game's uniform-cost moves: with h(n) always 0, there's nothing left to break the tie between g(n) and f(n).",
   usesHeuristic: false,
   optimalGuaranteed: true,
   frontierKind: "priority-f",

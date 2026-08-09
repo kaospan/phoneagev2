@@ -12,6 +12,8 @@ export interface CurrentNodeInfo {
   g: number;
   h?: number;
   f?: number;
+  /** Simulated Annealing only. */
+  temperature?: number;
 }
 
 export interface SearchRunnerState {
@@ -170,7 +172,7 @@ export function useSearchRunner(
         const key = posKey(event.playerPos);
         overlay.set(key, "visited");
         currentPosRef.current = event.playerPos;
-        currentNodeRef.current = { depth: event.depth, g: event.g, h: event.h, f: event.f };
+        currentNodeRef.current = { depth: event.depth, g: event.g, h: event.h, f: event.f, temperature: event.temperature };
         pushEvent(event);
       } else if (event.type === "reject") {
         stats.rejected += 1;

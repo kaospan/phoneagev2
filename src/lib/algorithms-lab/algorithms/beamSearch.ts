@@ -150,6 +150,8 @@ export const beamSearch: AlgorithmDescriptor = {
   shortDescription: `Greedy, but only the best ${BEAM_WIDTH} candidates survive each layer — everything else is dropped for good.`,
   explanation:
     `Beam search expands states one layer at a time, like BFS — but at the end of every layer, it keeps only the ${BEAM_WIDTH} candidates that look closest to the goal (smallest h) and permanently discards the rest, no matter how many were generated. That caps both memory and time at a fixed size per layer, however wide the search would otherwise get. The cost is real: if the true shortest path ever needs a move that looks worse than the cutoff at that moment, it gets pruned away for good, and beam search can end with nothing left in the beam — unlike every other algorithm here, it isn't even guaranteed to find a solution that exists.`,
+  equationsNote:
+    "Same units as Greedy: h(n) is a tile-distance estimate, computed for every candidate generated in a layer and used only to rank them against each other. g(n) (depth) is tracked and shown, but doesn't affect which candidates survive the cut — only h(n) does.",
   usesHeuristic: true,
   optimalGuaranteed: false,
   frontierKind: "beam",

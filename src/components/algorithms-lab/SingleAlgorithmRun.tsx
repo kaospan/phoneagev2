@@ -36,8 +36,8 @@ export const SingleAlgorithmRun: React.FC<SingleAlgorithmRunProps> = ({
 
   return (
     <div className="grid grid-cols-1 gap-4 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-      <div className="space-y-3">
-        <div className="flex justify-center rounded-lg border bg-card p-3">
+      <div className="min-w-0 space-y-3">
+        <div className="flex min-w-0 justify-center rounded-lg border bg-card p-3">
           <LevelCanvas
             grid={grid}
             cavePos={cavePos}

@@ -147,30 +147,88 @@ export const FrontierDiagram: React.FC<FrontierDiagramProps> = ({ kind }) => {
     );
   }
 
-  // beam: one layer of candidates, only the best few survive.
-  const kept = 3;
-  const pruned = 3;
-  const height = 90;
-  const y = 20;
+  if (kind === "beam") {
+    const kept = 3;
+    const pruned = 3;
+    const height = 90;
+    const y = 20;
+    return (
+      <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full max-w-md" role="img" aria-label="Beam search diagram">
+        <ArrowheadDefs />
+        {Array.from({ length: kept }).map((_, i) => (
+          <Box key={`kept-${i}`} x={40 + i * (BOX + GAP)} y={y} highlight />
+        ))}
+        {Array.from({ length: pruned }).map((_, i) => (
+          <Box key={`pruned-${i}`} x={40 + (kept + i) * (BOX + GAP)} y={y} muted />
+        ))}
+        <text x={40 + (kept * (BOX + GAP)) / 2 - GAP / 2} y={y - 6} textAnchor="middle" className="fill-primary text-[10px] font-semibold">
+          kept
+        </text>
+        <text
+          x={40 + kept * (BOX + GAP) + (pruned * (BOX + GAP)) / 2 - GAP / 2}
+          y={y - 6}
+          textAnchor="middle"
+          className="fill-muted-foreground text-[10px]"
+        >
+          pruned — gone for good
+        </text>
+      </svg>
+    );
+  }
+
+  if (kind === "single-state") {
+    const height = 90;
+    const y = 28;
+    const currentX = 20;
+    const neighborsX = currentX + BOX + 46;
+    const small = 22;
+    const smallGap = 6;
+    const neighborCount = 4;
+    const bestIndex = 1;
+    const w = neighborsX + neighborCount * (small + smallGap) + 20;
+    return (
+      <svg viewBox={`0 0 ${w} ${height}`} className="h-auto w-full max-w-md" role="img" aria-label="Single-state diagram">
+        <ArrowheadDefs />
+        <Box x={currentX} y={y + (BOX - BOX) / 2} highlight label="now" />
+        <Arrow x1={currentX + BOX + 4} y1={y + BOX / 2} x2={neighborsX - 4} y2={y + BOX / 2} />
+        {Array.from({ length: neighborCount }).map((_, i) => (
+          <Box key={i} x={neighborsX + i * (small + smallGap)} y={y + (BOX - small) / 2} highlight={i === bestIndex} muted={i !== bestIndex} />
+        ))}
+        <text x={currentX + BOX / 2} y={y - 8} textAnchor="middle" className="fill-muted-foreground text-[10px]">current</text>
+        <text
+          x={neighborsX + bestIndex * (small + smallGap) + small / 2}
+          y={y - 8}
+          textAnchor="middle"
+          className="fill-primary text-[10px] font-semibold"
+        >
+          best → becomes current
+        </text>
+      </svg>
+    );
+  }
+
+  // annealing: temperature cools over time, so accepting a worse move gets rarer.
+  const w = 260;
+  const height = 100;
+  const chartLeft = 24;
+  const chartRight = w - 16;
+  const chartTop = 20;
+  const chartBottom = 62;
+  const curve = Array.from({ length: 24 }, (_, i) => {
+    const t = i / 23;
+    const x = chartLeft + t * (chartRight - chartLeft);
+    const yFrac = Math.exp(-3 * t);
+    const yy = chartBottom - yFrac * (chartBottom - chartTop);
+    return `${x},${yy}`;
+  }).join(" ");
   return (
-    <svg viewBox={`0 0 ${width} ${height}`} className="h-auto w-full max-w-md" role="img" aria-label="Beam search diagram">
-      <ArrowheadDefs />
-      {Array.from({ length: kept }).map((_, i) => (
-        <Box key={`kept-${i}`} x={40 + i * (BOX + GAP)} y={y} highlight />
-      ))}
-      {Array.from({ length: pruned }).map((_, i) => (
-        <Box key={`pruned-${i}`} x={40 + (kept + i) * (BOX + GAP)} y={y} muted />
-      ))}
-      <text x={40 + (kept * (BOX + GAP)) / 2 - GAP / 2} y={y - 6} textAnchor="middle" className="fill-primary text-[10px] font-semibold">
-        kept
-      </text>
-      <text
-        x={40 + kept * (BOX + GAP) + (pruned * (BOX + GAP)) / 2 - GAP / 2}
-        y={y - 6}
-        textAnchor="middle"
-        className="fill-muted-foreground text-[10px]"
-      >
-        pruned — gone for good
+    <svg viewBox={`0 0 ${w} ${height}`} className="h-auto w-full max-w-xs" role="img" aria-label="Simulated annealing diagram">
+      <line x1={chartLeft} y1={chartBottom} x2={chartRight} y2={chartBottom} className="stroke-border" strokeWidth={1.5} />
+      <polyline points={curve} className="fill-none stroke-primary" strokeWidth={2} />
+      <text x={chartLeft} y={14} textAnchor="start" className="fill-primary text-[10px] font-semibold">hot — accepts freely</text>
+      <text x={chartRight} y={14} textAnchor="end" className="fill-muted-foreground text-[10px]">cold — accepts rarely</text>
+      <text x={(chartLeft + chartRight) / 2} y={chartBottom + 16} textAnchor="middle" className="fill-muted-foreground text-[10px]">
+        temperature, cooling over time
       </text>
     </svg>
   );

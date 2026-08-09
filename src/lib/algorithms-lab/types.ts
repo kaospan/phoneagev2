@@ -1,9 +1,19 @@
 import type { Position } from "@/game/types";
 import type { SolveState } from "@/lib/solver/state";
 
-export type AlgorithmId = "bfs" | "dfs" | "greedy" | "astar" | "dijkstra" | "weightedAstar" | "iddfs" | "beamSearch";
+export type AlgorithmId =
+  | "bfs"
+  | "dfs"
+  | "greedy"
+  | "astar"
+  | "dijkstra"
+  | "weightedAstar"
+  | "iddfs"
+  | "beamSearch"
+  | "hillClimbing"
+  | "simulatedAnnealing";
 
-export type RejectReason = "visited" | "worse-path" | "beam-pruned";
+export type RejectReason = "visited" | "worse-path" | "beam-pruned" | "annealing-rejected";
 
 /**
  * One discrete step of a search, emitted by an algorithm generator. Carries only
@@ -22,6 +32,8 @@ export type SearchEvent =
       g: number;
       h?: number;
       f?: number;
+      /** Simulated Annealing only — the "how adventurous" control value at this step. */
+      temperature?: number;
       frontierSize: number;
     }
   | {
@@ -32,6 +44,7 @@ export type SearchEvent =
       g: number;
       h?: number;
       f?: number;
+      temperature?: number;
       frontierSize: number;
     }
   | {
@@ -87,7 +100,15 @@ export interface SearchResult {
 }
 
 /** Which frontier data structure an algorithm uses — drives FrontierDiagram's illustration. */
-export type FrontierKind = "queue" | "stack" | "priority-h" | "priority-f" | "iterative-deepening" | "beam";
+export type FrontierKind =
+  | "queue"
+  | "stack"
+  | "priority-h"
+  | "priority-f"
+  | "iterative-deepening"
+  | "beam"
+  | "single-state"
+  | "annealing";
 
 export const FRONTIER_KIND_LABEL: Record<FrontierKind, string> = {
   queue: "Queue — First In, First Out",
@@ -96,6 +117,8 @@ export const FRONTIER_KIND_LABEL: Record<FrontierKind, string> = {
   "priority-f": "Priority queue — ordered by f(n) = g(n) + h(n)",
   "iterative-deepening": "Stack, replayed from scratch with a growing depth limit",
   beam: "Layer-by-layer, keeping only the best few candidates each round",
+  "single-state": "No frontier at all — just the one current state, replaced each step",
+  annealing: "One current state, occasionally replaced by a worse one on purpose",
 };
 
 export interface AlgorithmDescriptor {
@@ -103,6 +126,12 @@ export interface AlgorithmDescriptor {
   name: string;
   shortDescription: string;
   explanation: string;
+  /** What this algorithm's numbers actually measure and in what units — see ExplanationPanel's
+   *  "the numbers, explained" section. The recurring point worth being explicit about: g(n) is
+   *  always a count of actions taken, while h(n) (where used) is a count of grid tiles of
+   *  straight-line distance — the same unit almost always, but not always, since some actions
+   *  in this game cover more than one tile at once. */
+  equationsNote: string;
   usesHeuristic: boolean;
   optimalGuaranteed: boolean;
   frontierKind: FrontierKind;
