@@ -88,7 +88,7 @@ export interface StoredLevelOverrideShape {
 
 // —————————————————————— Constants (from original component) ————————————————
 
-const TELEPORT_CYCLE_DELAY_TICKS = 120;
+const TELEPORT_CYCLE_DELAY_TICKS = 60;
 const TELEPORT_WARP_FLASH_TICKS = 60;
 const DEFAULT_RECORDED_WAIT_MS = Math.ceil(((TELEPORT_CYCLE_DELAY_TICKS + TELEPORT_WARP_FLASH_TICKS) / 60) * 1000);
 const CRUMBLE_ANIMATION_TICKS = 42;

@@ -116,7 +116,7 @@ const parseInputCommand = (input: unknown): InputCommand | null => {
 
 const EMPTY_KEYS: KeyInventory = { red: 0, green: 0 };
 const DEFAULT_BONUS_TIME_SECONDS = 50;
-const TELEPORT_CYCLE_DELAY_TICKS = 120;
+const TELEPORT_CYCLE_DELAY_TICKS = 60;
 const TELEPORT_WARP_FLASH_TICKS = 60;
 const DEFAULT_RECORDED_WAIT_MS = Math.ceil(((TELEPORT_CYCLE_DELAY_TICKS + TELEPORT_WARP_FLASH_TICKS) / 60) * 1000);
 const CRUMBLE_ANIMATION_TICKS = 42;
@@ -532,6 +532,26 @@ export const PuzzleGame = () => {
       window.removeEventListener('orientationchange', update as EventListener);
     };
   }, []);
+
+  // Measures the floating top/bottom HUD bars' real rendered heights so the rotated mobile-portrait
+  // board (below) can reserve exactly that much clearance instead of guessing a fixed inset.
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof ResizeObserver === 'undefined') return;
+    const topEl = topHudBarRef.current;
+    const bottomEl = bottomHudBarRef.current;
+    const topObserver = topEl
+      ? new ResizeObserver((entries) => setTopHudBarPx(entries[0]?.contentRect.height ?? 0))
+      : null;
+    const bottomObserver = bottomEl
+      ? new ResizeObserver((entries) => setBottomHudBarPx(entries[0]?.contentRect.height ?? 0))
+      : null;
+    if (topEl && topObserver) topObserver.observe(topEl);
+    if (bottomEl && bottomObserver) bottomObserver.observe(bottomEl);
+    return () => {
+      topObserver?.disconnect();
+      bottomObserver?.disconnect();
+    };
+  }, [isMobilePortrait, showGameTools]);
 
   useEffect(() => {
     if (!isMobile || !hasMeasuredOrientation) { autoMobileFullscreenAppliedRef.current = false; return; }
@@ -1237,6 +1257,7 @@ export const PuzzleGame = () => {
 
         <div className={`flex flex-1 min-h-0 flex-col ${desktopShellActive ? desktopBoardInsetClass : ""}`}>
           <GameHudTop
+            ref={topHudBarRef}
             currentLevelId={currentLevel?.id ?? 0}
             moves={moves}
             timeLeftText={timeLeftSeconds != null && timeLeftSeconds > 0 && !isTimeUp ? formatCampaignClock(timeLeftSeconds) : null}
@@ -1278,6 +1299,7 @@ export const PuzzleGame = () => {
           )}
 
           <div
+            ref={bottomHudBarRef}
             className="pointer-events-none fixed bottom-2 right-2 z-50 flex max-w-[calc(100vw-1rem)] items-end justify-end gap-2"
             style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
           >
@@ -1321,6 +1343,18 @@ export const PuzzleGame = () => {
               className="absolute inset-0"
               {...camera.handlers}
             >
+              <div
+                className={isMobilePortrait ? undefined : "absolute inset-0"}
+                style={isMobilePortrait ? {
+                  position: "fixed",
+                  width: `calc(100svh - ${topHudBarPx + bottomHudBarPx}px)`,
+                  height: "100svw",
+                  top: `calc((100svh - 100svw) / 2 + ${(topHudBarPx - bottomHudBarPx) / 2}px)`,
+                  left: `calc((100svw - 100svh) / 2 + ${(topHudBarPx + bottomHudBarPx) / 2}px)`,
+                  transform: "rotate(-90deg)",
+                  transformOrigin: "center center",
+                } : undefined}
+              >
               {viewMode === "top" ? (
                 <GameTop2D
                   grid={engine.renderGrid}
@@ -1491,6 +1525,7 @@ export const PuzzleGame = () => {
                   }}
                 />
               )}
+              </div>
             </div>
           </div>
 

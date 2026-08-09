@@ -1,3 +1,4 @@
+import { forwardRef } from "react";
 import { Button } from "@/components/ui/button";
 import { TimerReset, Play } from "lucide-react";
 
@@ -14,7 +15,7 @@ export interface GameHudTopProps {
   onStartLevel: () => void;
 }
 
-export const GameHudTop = ({
+export const GameHudTop = forwardRef<HTMLDivElement, GameHudTopProps>(({
   currentLevelId,
   moves,
   timeLeftText,
@@ -25,8 +26,8 @@ export const GameHudTop = ({
   onPrevLevel,
   onNextLevel,
   onStartLevel,
-}: GameHudTopProps) => (
-  <div className="absolute inset-x-0 top-0 z-50 flex items-start justify-between px-3 pt-3">
+}, ref) => (
+  <div ref={ref} className="absolute inset-x-0 top-0 z-50 flex items-start justify-between px-3 pt-3">
     <div className="flex items-center gap-1 rounded-xl border border-white/15 bg-[#12130f]/88 px-2 py-1.5 shadow-xl backdrop-blur-md">
       <Button onClick={onPrevLevel} variant="ghost" size="sm" className="h-8 w-8 p-0 text-white font-bold">
         ←
@@ -57,4 +58,5 @@ export const GameHudTop = ({
       </Button>
     </div>
   </div>
-);
+));
+GameHudTop.displayName = "GameHudTop";
