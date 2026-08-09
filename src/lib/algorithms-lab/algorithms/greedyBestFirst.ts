@@ -127,5 +127,14 @@ export const greedyBestFirst: AlgorithmDescriptor = {
     "Real-time game NPC movement, where speed matters more than a perfect path",
     "Generating a fast first guess that a slower optimal solver then refines",
   ],
+  advantages: [
+    "Very fast when the heuristic reliably points the right way",
+    "Often expands far fewer states than BFS — it never looks backward",
+    "Good for quick, approximate answers when speed matters more than perfection",
+  ],
+  disadvantages: [
+    "No optimality guarantee — can walk into a heuristic dead-end and backtrack expensively",
+    "Entirely dependent on heuristic quality — a misleading heuristic can make it worse than BFS",
+  ],
   run,
 };

@@ -178,5 +178,14 @@ export const astar: AlgorithmDescriptor = {
     "Puzzle solvers (15-puzzle, Rubik's-cube-style solvers)",
     "The planning step in modern AI agents choosing a sequence of actions",
   ],
+  advantages: [
+    "Guaranteed shortest solution, like BFS — but usually expanding far fewer states",
+    "The heuristic actively steers the search, instead of exploring blindly",
+    "The standard \"best of both worlds\" between BFS's guarantee and Greedy's speed",
+  ],
+  disadvantages: [
+    "More bookkeeping than BFS or Greedy: a priority queue plus g/h/f tracking",
+    "Getting the optimality guarantee right is subtle — see this implementation's own doc comment for a real bug that came from underestimating that",
+  ],
   run,
 };

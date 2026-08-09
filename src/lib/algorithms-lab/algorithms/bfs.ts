@@ -121,5 +121,14 @@ export const bfs: AlgorithmDescriptor = {
     "“Degrees of separation” on social networks (e.g. friend-of-friend search)",
     "Network broadcast / flood-fill algorithms",
   ],
+  advantages: [
+    "Always finds the shortest solution — a hard guarantee, not a likelihood",
+    "Simple to reason about: no heuristic to design or tune",
+    "Complete — if a solution exists within the search limits, BFS will find it",
+  ],
+  disadvantages: [
+    "No sense of direction toward the goal, so it can expand a huge number of states",
+    "Memory-hungry — the whole frontier (often very wide) has to stay in memory at once",
+  ],
   run,
 };

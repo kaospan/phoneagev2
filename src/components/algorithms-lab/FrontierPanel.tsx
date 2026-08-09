@@ -2,7 +2,7 @@ import React from "react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { cn } from "@/lib/utils";
-import type { SearchEvent } from "@/lib/algorithms-lab";
+import type { RejectReason, SearchEvent } from "@/lib/algorithms-lab";
 
 export interface FrontierPanelProps {
   events: SearchEvent[];
@@ -16,10 +16,16 @@ const EVENT_STYLES: Record<SearchEvent["type"], { label: string; className: stri
   goal: { label: "goal!", className: "text-green-500 font-semibold" },
 };
 
+const REJECT_REASON_LABEL: Record<RejectReason, string> = {
+  visited: "already visited",
+  "worse-path": "found a cheaper path already",
+  "beam-pruned": "didn't make the cut this layer",
+};
+
 function eventDetail(event: SearchEvent): string {
   if (event.type === "generate") return event.description;
   if (event.type === "expand") return `depth ${event.depth}`;
-  if (event.type === "reject") return `${event.description} — ${event.reason === "visited" ? "already visited" : "found a cheaper path already"}`;
+  if (event.type === "reject") return `${event.description} — ${REJECT_REASON_LABEL[event.reason]}`;
   return `${event.actions.length} moves`;
 }
 

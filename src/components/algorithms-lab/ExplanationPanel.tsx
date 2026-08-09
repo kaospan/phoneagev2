@@ -1,4 +1,5 @@
 import React from "react";
+import { Check, X } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { FRONTIER_KIND_LABEL, type AlgorithmDescriptor } from "@/lib/algorithms-lab";
 import type { CurrentNodeInfo } from "./useSearchRunner";
@@ -17,6 +18,31 @@ export const ExplanationPanel: React.FC<ExplanationPanelProps> = ({ algorithm, c
       </CardHeader>
       <CardContent className="space-y-4">
         <p className="text-sm leading-relaxed text-muted-foreground">{algorithm.explanation}</p>
+
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-500">Advantages</p>
+            <ul className="space-y-1.5 text-xs text-muted-foreground">
+              {algorithm.advantages.map((advantage) => (
+                <li key={advantage} className="flex items-start gap-1.5">
+                  <Check className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+                  <span>{advantage}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <div className="space-y-1.5">
+            <p className="text-[11px] font-semibold uppercase tracking-wide text-amber-500">Trade-offs</p>
+            <ul className="space-y-1.5 text-xs text-muted-foreground">
+              {algorithm.disadvantages.map((disadvantage) => (
+                <li key={disadvantage} className="flex items-start gap-1.5">
+                  <X className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                  <span>{disadvantage}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
+        </div>
 
         <div className="space-y-1.5">
           <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">

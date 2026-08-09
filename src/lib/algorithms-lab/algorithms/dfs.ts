@@ -121,5 +121,14 @@ export const dfs: AlgorithmDescriptor = {
     "Topological sorting (e.g. task/course scheduling)",
     "Walking file systems or nested object/DOM trees",
   ],
+  advantages: [
+    "Very low memory use — only the current path needs to be remembered, not a wide frontier",
+    "Simple to implement, and fast when any working solution is acceptable",
+    "Good fit when the goal is likely to be deep rather than shallow",
+  ],
+  disadvantages: [
+    "No optimality guarantee — the solution found can be far longer than necessary",
+    "Can wander deep into an unproductive branch for a long time before backtracking",
+  ],
   run,
 };
