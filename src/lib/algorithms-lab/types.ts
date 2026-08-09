@@ -86,6 +86,16 @@ export interface SearchResult {
   endReason: "solved" | "timeout" | "node_limit" | "depth_limit" | "exhausted";
 }
 
+/** Which frontier data structure an algorithm uses — drives FrontierDiagram's illustration. */
+export type FrontierKind = "queue" | "stack" | "priority-h" | "priority-f";
+
+export const FRONTIER_KIND_LABEL: Record<FrontierKind, string> = {
+  queue: "Queue — First In, First Out",
+  stack: "Stack — Last In, First Out",
+  "priority-h": "Priority queue — ordered by h(n), the estimated distance left",
+  "priority-f": "Priority queue — ordered by f(n) = g(n) + h(n)",
+};
+
 export interface AlgorithmDescriptor {
   id: AlgorithmId;
   name: string;
@@ -93,5 +103,10 @@ export interface AlgorithmDescriptor {
   explanation: string;
   usesHeuristic: boolean;
   optimalGuaranteed: boolean;
+  frontierKind: FrontierKind;
+  /** Short line-by-line pseudocode mirroring the actual implementation's loop shape. */
+  pseudocode: string[];
+  /** Concrete, current applications — grounds the algorithm in practice, not just theory. */
+  realWorldUses: string[];
   run: (start: SolveState, goalCaves: Position[], limits: SearchLimits) => Generator<SearchEvent, SearchResult>;
 }

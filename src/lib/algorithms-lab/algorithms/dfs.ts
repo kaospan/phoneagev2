@@ -106,5 +106,20 @@ export const dfs: AlgorithmDescriptor = {
     "DFS commits to one path as deep as possible before backtracking. It picks a move, then a move from that state, then a move from that state, diving as deep as it can — only backing up once it hits a dead end. Because it never reconsiders a shallower alternative once it's gone deep, the path it finds can be far longer than necessary, and it can spend a long time wandering before it happens to stumble onto the goal.",
   usesHeuristic: false,
   optimalGuaranteed: false,
+  frontierKind: "stack",
+  pseudocode: [
+    "stack ← [start]",
+    "while stack not empty:",
+    "  node ← stack.pop()",
+    "  if node is goal: return path",
+    "  for each neighbor of node:",
+    "    if not visited: mark visited; stack.push(neighbor)",
+  ],
+  realWorldUses: [
+    "Maze and puzzle solving by exhaustive backtracking",
+    "Detecting cycles in dependency graphs (build tools, package managers)",
+    "Topological sorting (e.g. task/course scheduling)",
+    "Walking file systems or nested object/DOM trees",
+  ],
   run,
 };

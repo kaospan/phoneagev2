@@ -1,13 +1,49 @@
-import React, { useState } from "react";
+import React, { useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { Position } from "@/game/types";
+import type { SearchStats } from "@/lib/algorithms-lab";
 import type { SolveState } from "@/lib/solver/state";
 import { ALGORITHMS, getAlgorithm, type AlgorithmId, type SearchLimits } from "@/lib/algorithms-lab";
 import { useSearchRunner } from "./useSearchRunner";
 import { LevelCanvas } from "./LevelCanvas";
+import { MetricComparisonBars, type ComparisonMetric } from "./MetricComparisonBars";
 import { formatBytes, formatCount, formatRuntime } from "./formatters";
+
+/** A short, data-driven sentence summarizing the head-to-head result — grounded entirely in
+ *  the two runners' real measured stats, never a canned or fabricated claim. */
+function buildInsight(statsA: SearchStats, nameA: string, statsB: SearchStats, nameB: string): string | null {
+  const parts: string[] = [];
+
+  if (statsA.expanded > 0 && statsB.expanded > 0) {
+    const aFewer = statsA.expanded <= statsB.expanded;
+    const fewer = aFewer ? statsA : statsB;
+    const more = aFewer ? statsB : statsA;
+    const fewerName = aFewer ? nameA : nameB;
+    const moreName = aFewer ? nameB : nameA;
+    const ratio = more.expanded / Math.max(1, fewer.expanded);
+    parts.push(
+      ratio >= 1.15
+        ? `${fewerName} expanded ${ratio.toFixed(1)}× fewer states than ${moreName} on this level.`
+        : `${nameA} and ${nameB} expanded a similar number of states here.`,
+    );
+  }
+
+  if (statsA.solved && statsB.solved && statsA.moves !== null && statsB.moves !== null) {
+    parts.push(
+      statsA.moves === statsB.moves
+        ? `Both found the same ${formatCount(statsA.moves)}-move solution.`
+        : statsA.moves < statsB.moves
+          ? `${nameA} found a shorter solution (${formatCount(statsA.moves)} vs ${formatCount(statsB.moves)} moves) — ${nameB} isn't guaranteed optimal.`
+          : `${nameB} found a shorter solution (${formatCount(statsB.moves)} vs ${formatCount(statsA.moves)} moves) — ${nameA} isn't guaranteed optimal.`,
+    );
+  } else if (statsA.solved !== statsB.solved && (statsA.solved || statsB.solved)) {
+    parts.push(`${statsA.solved ? nameA : nameB} solved the level within the search budget; ${statsA.solved ? nameB : nameA} did not.`);
+  }
+
+  return parts.length > 0 ? parts.join(" ") : null;
+}
 
 export interface CompareModeProps {
   grid: number[][];
@@ -70,6 +106,31 @@ export const CompareMode: React.FC<CompareModeProps> = ({ grid, cavePos, playerS
     { label: "Approx. memory", format: (s) => formatBytes(s.approxMemoryBytes) },
   ];
 
+  const nameA = getAlgorithm(algoAId).name;
+  const nameB = getAlgorithm(algoBId).name;
+
+  const comparisonMetrics: ComparisonMetric[] = [
+    {
+      label: "Solution length",
+      valueA: runnerA.stats.moves ?? 0,
+      valueB: runnerB.stats.moves ?? 0,
+      formatValue: (n) => `${formatCount(n)} mv`,
+    },
+    { label: "States expanded", valueA: runnerA.stats.expanded, valueB: runnerB.stats.expanded, formatValue: formatCount },
+    { label: "Runtime", valueA: runnerA.stats.elapsedMs, valueB: runnerB.stats.elapsedMs, formatValue: formatRuntime },
+    {
+      label: "Max frontier",
+      valueA: runnerA.stats.maxFrontierSize,
+      valueB: runnerB.stats.maxFrontierSize,
+      formatValue: formatCount,
+    },
+  ];
+
+  const insight = useMemo(
+    () => (bothDone ? buildInsight(runnerA.stats, nameA, runnerB.stats, nameB) : null),
+    [bothDone, runnerA.stats, runnerB.stats, nameA, nameB],
+  );
+
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-4">
@@ -100,32 +161,45 @@ export const CompareMode: React.FC<CompareModeProps> = ({ grid, cavePos, playerS
       </Table>
 
       {bothDone && (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">{getAlgorithm(algoAId).name} — explored states</p>
-            <LevelCanvas
-              grid={grid}
-              cavePos={cavePos}
-              playerStart={playerStart}
-              overlay={runnerA.overlay}
-              solutionPath={runnerA.solvedPath}
-              width={320}
-              height={200}
-            />
+        <>
+          {insight && (
+            <p className="rounded-md border border-primary/30 bg-primary/10 p-3 text-sm leading-relaxed text-foreground/90">
+              {insight}
+            </p>
+          )}
+
+          <div className="space-y-2">
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">At a glance</p>
+            <MetricComparisonBars metrics={comparisonMetrics} nameA={nameA} nameB={nameB} />
           </div>
-          <div className="space-y-1">
-            <p className="text-xs font-medium text-muted-foreground">{getAlgorithm(algoBId).name} — explored states</p>
-            <LevelCanvas
-              grid={grid}
-              cavePos={cavePos}
-              playerStart={playerStart}
-              overlay={runnerB.overlay}
-              solutionPath={runnerB.solvedPath}
-              width={320}
-              height={200}
-            />
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">{nameA} — explored states</p>
+              <LevelCanvas
+                grid={grid}
+                cavePos={cavePos}
+                playerStart={playerStart}
+                overlay={runnerA.overlay}
+                solutionPath={runnerA.solvedPath}
+                width={320}
+                height={200}
+              />
+            </div>
+            <div className="space-y-1">
+              <p className="text-xs font-medium text-muted-foreground">{nameB} — explored states</p>
+              <LevelCanvas
+                grid={grid}
+                cavePos={cavePos}
+                playerStart={playerStart}
+                overlay={runnerB.overlay}
+                solutionPath={runnerB.solvedPath}
+                width={320}
+                height={200}
+              />
+            </div>
           </div>
-        </div>
+        </>
       )}
     </div>
   );

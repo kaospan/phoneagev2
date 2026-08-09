@@ -113,5 +113,19 @@ export const greedyBestFirst: AlgorithmDescriptor = {
     "Greedy Best-First Search chooses the state that appears closest to the goal according to the heuristic h(n) — the estimated remaining distance. It completely ignores g(n), how far it already walked to get there. That makes it fast when the heuristic points the right way, but it can walk straight into a dead end (a wall or locked door blocking the straight-line path) and have to backtrack, sometimes producing a much longer solution than necessary.",
   usesHeuristic: true,
   optimalGuaranteed: false,
+  frontierKind: "priority-h",
+  pseudocode: [
+    "frontier ← priority queue ordered by h(n)",
+    "frontier.push(start)",
+    "while frontier not empty:",
+    "  node ← frontier.popMin()   // smallest h(n) — closest-looking to goal",
+    "  if node is goal: return path",
+    "  for each neighbor: frontier.push(neighbor)",
+  ],
+  realWorldUses: [
+    "Quick approximate pathfinding when a good heuristic is available",
+    "Real-time game NPC movement, where speed matters more than a perfect path",
+    "Generating a fast first guess that a slower optimal solver then refines",
+  ],
   run,
 };

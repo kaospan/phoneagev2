@@ -106,5 +106,20 @@ export const bfs: AlgorithmDescriptor = {
     "BFS explores states in layers. It completely explores every state reachable in 1 move, then every state reachable in 2 moves, then 3, and so on. Because it never looks further before looking closer, the first time it reaches the goal is guaranteed to be via the shortest possible path — but it may expand a huge number of states to get there, since it has no sense of direction toward the goal.",
   usesHeuristic: false,
   optimalGuaranteed: true,
+  frontierKind: "queue",
+  pseudocode: [
+    "queue ← [start]",
+    "while queue not empty:",
+    "  node ← queue.popFront()",
+    "  if node is goal: return path",
+    "  for each neighbor of node:",
+    "    if not visited: mark visited; queue.pushBack(neighbor)",
+  ],
+  realWorldUses: [
+    "Shortest routes in unweighted graphs and mazes",
+    "Web crawlers that index a site level by level",
+    "“Degrees of separation” on social networks (e.g. friend-of-friend search)",
+    "Network broadcast / flood-fill algorithms",
+  ],
   run,
 };
