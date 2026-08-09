@@ -138,6 +138,7 @@ export async function solveLevel(
 
   const prev = new Map<string, { p: string; a: Action }>();
   const depth = new Map<string, number>();
+  const expanded = new Set<string>();
   const frontier = new PriorityFrontier();
   if (opts.searchMode === "bfs") frontier.setBfs(true);
   let queueSeq = 0;
@@ -204,6 +205,8 @@ export async function solveLevel(
     const item = frontier.pop();
     if (!item) break;
     const { k, s } = item;
+    if (expanded.has(k)) continue;
+    expanded.add(k);
     const d0 = depth.get(k) ?? 0;
     if (d0 >= opts.maxDepth) {
       if (opts.trace) trace.endReason = "depth_limit";
@@ -246,7 +249,7 @@ export async function solveLevel(
 
     for (const succ of generateSuccessors(s)) {
       const nk = stateKey(succ.state);
-      if (depth.has(nk)) {
+      if (expanded.has(nk)) {
         attemptedActions.push({
           description: succ.description,
           actionString: succ.actionString,
@@ -267,6 +270,27 @@ export async function solveLevel(
       }
 
       const nd = d0 + 1;
+      const prevDepth = depth.get(nk);
+      if (prevDepth !== undefined && prevDepth <= nd) {
+        attemptedActions.push({
+          description: succ.description,
+          actionString: succ.actionString,
+          accepted: false,
+          rejectionReason: "Already visited",
+        });
+        if (opts.trace) {
+          const existingId = stateIdByKey.get(nk);
+          if (existingId !== undefined) {
+            trace.collisions.push({
+              fromNode: currentNodeId ?? 0,
+              toNode: existingId,
+              actionString: succ.actionString,
+            });
+          }
+        }
+        continue;
+      }
+
       depth.set(nk, nd);
       prev.set(nk, { p: k, a: succ.action });
 
