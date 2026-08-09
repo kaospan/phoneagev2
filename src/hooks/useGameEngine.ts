@@ -90,6 +90,7 @@ export interface StoredLevelOverrideShape {
 
 const TELEPORT_CYCLE_DELAY_TICKS = 60;
 const TELEPORT_WARP_FLASH_TICKS = 60;
+const TELEPORT_CYCLE_DELAY_SECONDS = Math.round(TELEPORT_CYCLE_DELAY_TICKS / 60);
 const DEFAULT_RECORDED_WAIT_MS = Math.ceil(((TELEPORT_CYCLE_DELAY_TICKS + TELEPORT_WARP_FLASH_TICKS) / 60) * 1000);
 const CRUMBLE_ANIMATION_TICKS = 42;
 const PLAYER_GLIDE_DIV = 3;
@@ -569,7 +570,7 @@ export function useGameEngine(config: GameEngineConfig): GameEngineReturn {
             player.pos = { ...dest };
             player.teleportCycleTicksLeft = TELEPORT_CYCLE_DELAY_TICKS;
             if (player.isLocal) {
-              pushHudMessage("Teleporting again in 3s — move to break free!", 1800);
+              pushHudMessage(`Teleporting again in ${TELEPORT_CYCLE_DELAY_SECONDS}s — act to break free!`, 1800);
             }
           }
           player.teleportWarpFrom = null;
@@ -585,7 +586,13 @@ export function useGameEngine(config: GameEngineConfig): GameEngineReturn {
       if (player.teleportCycleTicksLeft > 0) {
         const pendingQueue = inputQueueRef.current.get(id);
         const nextQueued = pendingQueue && pendingQueue.length > 0 ? pendingQueue[0] : null;
-        if (nextQueued && nextQueued.type === 'move') {
+        // Any queued input (move, arrow select, or deselect) counts as "taking control" and
+        // breaks the auto-cycle — not just moves. Previously only 'move' qualified, so a queued
+        // 'select' sat unprocessed at the front of the queue for as long as the pad kept
+        // auto-warping, blocking every input behind it too. On a closed loop of teleport pads
+        // that never stops auto-cycling on its own, that left the player permanently stuck: unable
+        // to walk off and unable to select an arrow, since the stuck 'select' never got a turn.
+        if (nextQueued) {
           player.teleportCycleTicksLeft = 0;
         } else {
           player.teleportCycleTicksLeft -= 1;
@@ -705,7 +712,7 @@ export function useGameEngine(config: GameEngineConfig): GameEngineReturn {
           if (sim.grid[player.pos.y]?.[player.pos.x] === TELEPORT_CELL) {
             player.teleportCycleTicksLeft = TELEPORT_CYCLE_DELAY_TICKS;
             if (player.isLocal) {
-              pushHudMessage("Teleporting in 3s — move to break free!", 1800);
+              pushHudMessage(`Teleporting in ${TELEPORT_CYCLE_DELAY_SECONDS}s — act to break free!`, 1800);
             }
           }
           if (outcome.brokeRock) {

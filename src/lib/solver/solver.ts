@@ -5,7 +5,7 @@ import { createEmptyTrace } from "./trace/trace";
 import { generateSuccessors } from "./actions";
 import type { Action, SolveState } from "./state";
 import { cloneGrid, cloneInventory, cloneBreakables } from "./utils";
-import { manhattanToGoal } from "./heuristics";
+import { buildHeuristic } from "./heuristics";
 import { stateKey } from "./state";
 import type { SolveOptions, LevelSolution } from "./types";
 import type { SolverTrace, TraceActionRecord, TraceNode } from "./trace/trace";
@@ -93,6 +93,10 @@ export async function solveLevel(
   const t0 = performance.now();
   const startKey = stateKey(start);
   const goalKeys = new Set(goalCaves.map((goal) => `${goal.x},${goal.y}`));
+  // Teleport-aware: plain Manhattan distance can overestimate true remaining cost near a pad
+  // (one teleport hop can cover far more than 1 Manhattan unit), which misguides A* into
+  // exploring huge numbers of branches that look closer than they are. See heuristics.ts.
+  const heuristic = buildHeuristic(start.grid, goalCaves);
 
   const trace = opts.trace ?? createEmptyTrace();
   if (opts.trace) {
@@ -131,7 +135,7 @@ export async function solveLevel(
       depth: 0,
       expansionOrder: undefined,
       attemptedActions: [],
-      distanceToGoal: manhattanToGoal(start.playerPos, goalCaves),
+      distanceToGoal: heuristic(start.playerPos),
     });
     trace.generationOrder.push(0);
   }
@@ -142,7 +146,7 @@ export async function solveLevel(
   const frontier = new PriorityFrontier();
   if (opts.searchMode === "bfs") frontier.setBfs(true);
   let queueSeq = 0;
-  const startDistance = manhattanToGoal(start.playerPos, goalCaves);
+  const startDistance = heuristic(start.playerPos);
   const startPriority = opts.searchMode === "bfs" ? 0 : startDistance;
   frontier.push({
     k: startKey,
@@ -313,7 +317,7 @@ export async function solveLevel(
           depth: nd,
           expansionOrder: undefined,
           attemptedActions: [],
-          distanceToGoal: manhattanToGoal(succ.state.playerPos, goalCaves),
+          distanceToGoal: heuristic(succ.state.playerPos),
         });
         const parentNode = currentNodeId !== null ? trace.nodes.get(currentNodeId) : undefined;
         if (parentNode) {
@@ -348,7 +352,7 @@ export async function solveLevel(
           trace: opts.trace,
         };
       }
-      const distanceToGoal = manhattanToGoal(succ.state.playerPos, goalCaves);
+      const distanceToGoal = heuristic(succ.state.playerPos);
       const priority = opts.searchMode === "bfs" ? nd : nd + distanceToGoal;
       frontier.push({
         k: nk,
