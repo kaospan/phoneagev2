@@ -123,6 +123,9 @@ export const LevelPicker: React.FC<LevelPickerProps> = ({
     onFiltersChange({ ...filters, [key]: value });
   };
 
+  const hasActiveFilters = filters.range !== "all" || filters.solvedFilter !== "all";
+  const clearFilters = () => onFiltersChange({ ...filters, range: "all", solvedFilter: "all" });
+
   return (
     <div className="space-y-3">
       <Tabs value={activeTier} onValueChange={(v) => setActiveTier(v as DifficultyTier)}>
@@ -195,7 +198,16 @@ export const LevelPicker: React.FC<LevelPickerProps> = ({
       </p>
 
       <ScrollArea className="h-72 rounded-md border p-3">
-        {showTwoColumns ? (
+        {filteredLevels.length === 0 ? (
+          <div className="flex h-full flex-col items-center justify-center gap-2 text-center">
+            <p className="text-sm text-muted-foreground">No levels in this tier match the current filters.</p>
+            {hasActiveFilters && (
+              <Button size="sm" variant="outline" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            )}
+          </div>
+        ) : showTwoColumns ? (
           <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
             <div className="min-w-0 space-y-2">
               <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">

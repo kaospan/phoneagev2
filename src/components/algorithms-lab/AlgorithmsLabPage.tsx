@@ -1,4 +1,4 @@
-import React, { useMemo, useState, useEffect, useCallback } from "react";
+import React, { useMemo, useRef, useState, useEffect, useCallback } from "react";
 import { Link } from "react-router-dom";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
@@ -48,6 +48,17 @@ export const AlgorithmsLabPage: React.FC = () => {
     });
   }, []);
 
+  const runSectionRef = useRef<HTMLDivElement | null>(null);
+  const handleSelectLevel = useCallback((id: number) => {
+    setSelectedLevelId(id);
+    // On short/mobile viewports the run area can sit below the fold — bring it into view instead
+    // of leaving the user staring at an unchanged picker after they pick a level. Runs next frame
+    // so the DOM has already updated for the new selection before we measure where to scroll.
+    requestAnimationFrame(() => {
+      runSectionRef.current?.scrollIntoView({ behavior: "smooth", block: "start" });
+    });
+  }, []);
+
   useEffect(() => {
     persistSolvedLevels(solvedLevels);
   }, [solvedLevels]);
@@ -79,32 +90,45 @@ export const AlgorithmsLabPage: React.FC = () => {
           </h2>
           <LevelPicker
             selectedLevelId={selectedLevelId}
-            onSelect={setSelectedLevelId}
+            onSelect={handleSelectLevel}
             solvedLevels={solvedLevels}
             filters={filters}
             onFiltersChange={setFilters}
           />
         </section>
 
-        <Tabs value={mode} onValueChange={(v) => setMode(v as LabMode)}>
-          <TabsList>
-            <TabsTrigger value="single">Explore one algorithm</TabsTrigger>
-            <TabsTrigger value="compare">Compare two algorithms</TabsTrigger>
-          </TabsList>
-        </Tabs>
+        <div ref={runSectionRef} className="space-y-6">
+          <Tabs value={mode} onValueChange={(v) => setMode(v as LabMode)}>
+            <TabsList>
+              <TabsTrigger value="single">Explore one algorithm</TabsTrigger>
+              <TabsTrigger value="compare">Compare two algorithms</TabsTrigger>
+            </TabsList>
+          </Tabs>
 
-        {!level || !searchInputs ? (
-          <p className="text-sm text-muted-foreground">Select a level to begin.</p>
-        ) : mode === "single" ? (
-          <div className="space-y-4">
-            <section className="space-y-2">
-              <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                Choose an algorithm
-              </h2>
-              <AlgorithmPicker algorithms={ALGORITHMS} selectedId={algorithmId} onSelect={setAlgorithmId} />
-            </section>
-            <SingleAlgorithmRun
-              algorithmId={algorithmId}
+          {!level || !searchInputs ? (
+            <p className="text-sm text-muted-foreground">Select a level to begin.</p>
+          ) : mode === "single" ? (
+            <div className="space-y-4">
+              <section className="space-y-2">
+                <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                  Choose an algorithm
+                </h2>
+                <AlgorithmPicker algorithms={ALGORITHMS} selectedId={algorithmId} onSelect={setAlgorithmId} />
+              </section>
+              <SingleAlgorithmRun
+                algorithmId={algorithmId}
+                grid={level.grid}
+                cavePos={level.cavePos}
+                playerStart={level.playerStart}
+                start={searchInputs.start}
+                goalCaves={searchInputs.goalCaves}
+                limits={DEFAULT_SEARCH_LIMITS}
+                levelId={selectedLevelId}
+                onSolve={handleLevelSolved}
+              />
+            </div>
+          ) : (
+            <CompareMode
               grid={level.grid}
               cavePos={level.cavePos}
               playerStart={level.playerStart}
@@ -114,19 +138,8 @@ export const AlgorithmsLabPage: React.FC = () => {
               levelId={selectedLevelId}
               onSolve={handleLevelSolved}
             />
-          </div>
-        ) : (
-          <CompareMode
-            grid={level.grid}
-            cavePos={level.cavePos}
-            playerStart={level.playerStart}
-            start={searchInputs.start}
-            goalCaves={searchInputs.goalCaves}
-            limits={DEFAULT_SEARCH_LIMITS}
-            levelId={selectedLevelId}
-            onSolve={handleLevelSolved}
-          />
-        )}
+          )}
+        </div>
       </div>
     </div>
   );

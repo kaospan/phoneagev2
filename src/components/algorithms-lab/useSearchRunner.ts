@@ -127,6 +127,16 @@ export function useSearchRunner(
   const rerender = useCallback(() => setSnapshot(buildSnapshot()), [buildSnapshot]);
 
   const resetInternal = useCallback(() => {
+    // Cancel any in-flight animation loop before swapping the generator out from under it.
+    // runToEnd()'s chunk() loop (unlike tick()) doesn't re-check runningRef before pumping, so
+    // without this a chunk() scheduled by a previous run — still in flight when the user switches
+    // level or algorithm mid-run — would fire once more and silently pump 2000 steps into the
+    // *new* generator, auto-running (and on small levels, fully auto-solving) a search the user
+    // never asked to start.
+    if (rafRef.current !== null) {
+      cancelAnimationFrame(rafRef.current);
+      rafRef.current = null;
+    }
     genRef.current = algorithm.run(start, goalCaves, limits);
     statsRef.current = initialStats(algorithm.optimalGuaranteed);
     overlayRef.current = new Map();
