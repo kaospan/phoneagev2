@@ -13,7 +13,6 @@ import {
   type LevelPickerFilters,
   type SolvedFilter,
   applyLevelFilters,
-  loadSolvedLevels,
   type LabLevelSummary,
 } from "@/lib/algorithms-lab";
 import { LevelCanvas } from "./LevelCanvas";
@@ -27,7 +26,7 @@ export interface LevelPickerProps {
 }
 
 const RANGE_OPTIONS: { value: LevelRange; label: string }[] = [
-  { value: "all", label: "All levels" },
+  { value: "all", label: "All (1 – 200)" },
   { value: "1-100", label: "1 – 100" },
   { value: "101-200", label: "101 – 200" },
 ];
@@ -37,6 +36,60 @@ const SOLVED_OPTIONS: { value: SolvedFilter; label: string }[] = [
   { value: "solved", label: "Solved" },
   { value: "unsolved", label: "Unsolved" },
 ];
+
+/** Auto-fill (rather than fixed breakpoint-count) columns: this grid is rendered both full-width
+ *  (single range selected) and at half-width side by side (both ranges — see showTwoColumns
+ *  below), and a fixed lg:grid-cols-5 tuned for the full-width case would overpack the half-width
+ *  case. minmax(90px, 1fr) fits as many thumbnails as the *actual* available width allows either
+ *  way; LevelCanvas's own responsive sizing (width:100%, maxWidth) keeps thumbnails crisp within it. */
+const LevelThumbnailGrid: React.FC<{
+  levels: LabLevelSummary[];
+  selectedLevelId: number | null;
+  solvedLevels: Set<number>;
+  onSelect: (id: number) => void;
+  emptyMessage: string;
+}> = ({ levels, selectedLevelId, solvedLevels, onSelect, emptyMessage }) => (
+  <div className="grid grid-cols-[repeat(auto-fill,minmax(90px,1fr))] gap-3">
+    {levels.map((level) => {
+      const active = level.id === selectedLevelId;
+      return (
+        <button
+          key={level.id}
+          type="button"
+          onClick={() => onSelect(level.id)}
+          aria-pressed={active}
+          title={level.highlightNote ?? `Level ${level.id}`}
+          className={cn(
+            "flex min-w-0 flex-col items-center gap-1 rounded-md border p-1.5 transition-colors",
+            active ? "border-primary ring-1 ring-primary" : "border-border hover:border-muted-foreground/50",
+          )}
+        >
+          <LevelCanvas
+            grid={level.grid}
+            cavePos={level.cavePos}
+            playerStart={level.playerStart}
+            width={104}
+            height={66}
+          />
+          <div className="flex flex-wrap items-center justify-center gap-1">
+            <span className="font-mono text-xs">#{level.id}</span>
+            {level.highlighted && (
+              <Badge variant="outline" className="px-1 py-0 text-[9px] leading-4">
+                {level.highlighted === "bfs-explosion" ? "BFS explodes" : "known hard"}
+              </Badge>
+            )}
+            {solvedLevels.has(level.id) && (
+              <Badge variant="secondary" className="px-1 py-0 text-[9px] leading-4">
+                solved
+              </Badge>
+            )}
+          </div>
+        </button>
+      );
+    })}
+    {levels.length === 0 && <p className="col-span-full text-sm text-muted-foreground">{emptyMessage}</p>}
+  </div>
+);
 
 export const LevelPicker: React.FC<LevelPickerProps> = ({
   selectedLevelId,
@@ -60,6 +113,12 @@ export const LevelPicker: React.FC<LevelPickerProps> = ({
     [levelsInTier, filters, solvedLevels],
   );
 
+  // "Both" ranges renders as two side-by-side columns rather than one merged grid, so it's
+  // always visually clear which half of the catalog (1-100 vs 101-200) a level belongs to.
+  const showTwoColumns = filters.range === "all";
+  const rangeA = useMemo(() => filteredLevels.filter((l) => l.id <= 100), [filteredLevels]);
+  const rangeB = useMemo(() => filteredLevels.filter((l) => l.id >= 101), [filteredLevels]);
+
   const updateFilter = <K extends keyof LevelPickerFilters>(key: K, value: LevelPickerFilters[K]) => {
     onFiltersChange({ ...filters, [key]: value });
   };
@@ -76,7 +135,7 @@ export const LevelPicker: React.FC<LevelPickerProps> = ({
         </TabsList>
       </Tabs>
 
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+      <div className="grid grid-cols-1 gap-2 sm:grid-cols-2">
         <div className="flex flex-wrap items-center gap-2">
           <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Range</span>
           <div className="flex gap-1">
@@ -113,7 +172,7 @@ export const LevelPicker: React.FC<LevelPickerProps> = ({
               By number
             </Button>
           </div>
-          <span className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground ml-2">Status</span>
+          <span className="ml-2 text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">Status</span>
           <div className="flex gap-1">
             {SOLVED_OPTIONS.map((opt) => (
               <Button
@@ -130,52 +189,48 @@ export const LevelPicker: React.FC<LevelPickerProps> = ({
         </div>
       </div>
       <p className="text-[11px] leading-relaxed text-muted-foreground">
-        Default order ranks levels by a structural score (grid size, arrows, keys/locks, teleports, breakable rocks, and start-to-goal distance) — easier levels first. Use &quot;By number&quot; to see them in their original IDs.
+        Default order ranks levels by a structural score (grid size, arrows, keys/locks, teleports, breakable
+        rocks, and start-to-goal distance) — easier levels first, within each tier. Use &quot;By number&quot; to
+        see them in their original level IDs instead.
       </p>
 
-      <ScrollArea className="h-64 rounded-md border p-3">
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5">
-          {filteredLevels.map((level) => {
-            const active = level.id === selectedLevelId;
-            return (
-              <button
-                key={level.id}
-                type="button"
-                onClick={() => onSelect(level.id)}
-                aria-pressed={active}
-                title={level.highlightNote ?? `Level ${level.id}`}
-                className={cn(
-                  "flex flex-col items-center gap-1 rounded-md border p-1.5 transition-colors",
-                  active ? "border-primary ring-1 ring-primary" : "border-border hover:border-muted-foreground/50",
-                )}
-              >
-                <LevelCanvas
-                  grid={level.grid}
-                  cavePos={level.cavePos}
-                  playerStart={level.playerStart}
-                  width={104}
-                  height={66}
-                />
-                <div className="flex items-center gap-1">
-                  <span className="font-mono text-xs">#{level.id}</span>
-                  {level.highlighted && (
-                    <Badge variant="outline" className="px-1 py-0 text-[9px] leading-4">
-                      {level.highlighted === "bfs-explosion" ? "BFS explodes" : "known hard"}
-                    </Badge>
-                  )}
-                  {solvedLevels.has(level.id) && (
-                    <Badge variant="secondary" className="px-1 py-0 text-[9px] leading-4">
-                      solved
-                    </Badge>
-                  )}
-                </div>
-              </button>
-            );
-          })}
-          {filteredLevels.length === 0 && (
-            <p className="col-span-full text-sm text-muted-foreground">No levels match the current filters.</p>
-          )}
-        </div>
+      <ScrollArea className="h-72 rounded-md border p-3">
+        {showTwoColumns ? (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+            <div className="min-w-0 space-y-2">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Levels 1 – 100
+              </p>
+              <LevelThumbnailGrid
+                levels={rangeA}
+                selectedLevelId={selectedLevelId}
+                solvedLevels={solvedLevels}
+                onSelect={onSelect}
+                emptyMessage="No levels 1–100 match the current filters."
+              />
+            </div>
+            <div className="min-w-0 space-y-2 border-t pt-3 lg:border-l lg:border-t-0 lg:pl-4 lg:pt-0">
+              <p className="text-[11px] font-semibold uppercase tracking-wide text-muted-foreground">
+                Levels 101 – 200
+              </p>
+              <LevelThumbnailGrid
+                levels={rangeB}
+                selectedLevelId={selectedLevelId}
+                solvedLevels={solvedLevels}
+                onSelect={onSelect}
+                emptyMessage="No levels 101–200 match the current filters."
+              />
+            </div>
+          </div>
+        ) : (
+          <LevelThumbnailGrid
+            levels={filteredLevels}
+            selectedLevelId={selectedLevelId}
+            solvedLevels={solvedLevels}
+            onSelect={onSelect}
+            emptyMessage="No levels match the current filters."
+          />
+        )}
       </ScrollArea>
     </div>
   );
